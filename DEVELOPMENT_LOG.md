@@ -30,3 +30,23 @@ Her oturum sonunda: ne yapıldı, ne doğrulandı (gerçek komut/çıktı), sır
 
 **Sıradaki** — 1.2 sabit adımlı sim döngüsü + `FlightDynamics` arayüzü.
 - Tarayıcı duman testi (`node scripts/smoke.mjs`, headless Playwright Chromium 161, GPU: ANGLE Metal / Apple M4): konsolda hata yok, 404 yok, F3 paneli → 60 FPS, 3 draw call, 16 üçgen. Ekran görüntüsü `screenshots/step-1.1.png` (geçici sahne: zemin, pist, ölçek kutusu).
+
+---
+
+## 2026-12-27 — Oturum 2: Adım 1.2 — Sabit adımlı (120 Hz) sim döngüsü & `FlightDynamics`
+**Yapılanlar**
+- `src/utils/math.ts`: `Vec3`, `Quat`, sıfır-tahsisli (zero-alloc) `lerpVec3`, en kısa yol `slerpQuat`, `lerpAngle`, `quatFromHeading` ve SI ↔ havacılık birim sabitleri (`MPS_TO_KT`, `M_TO_FT`, `MPS_TO_FPM`).
+- `src/physics/FlightDynamics.ts`: SI tabanlı `FlightState`, `ControlInputs`, ortak zemin/rüzgar sorgusu `EnvironmentQuery` (`FLAT_CALM_ENVIRONMENT`), `FlightInitState`, değiştirilebilir `FlightDynamics` arayüzü, sıfır-tahsisli `copyFlightState` / `interpolateFlightState` ve geçici `IdleFlightDynamics` (`idle-stub`).
+- `src/core/SimulationLoop.ts`: Sabit `120 Hz` (`dt = 1/120 s`) akümülatör döngüsü, yüksek tazeleme hızlı ekranlarda (144/240 Hz, 0-adımlı kareler) bozulmayan `prevState → currState` `alpha` interpolasyonu, spiral-of-death koruması (`maxSubSteps = 16`), duraklatma ve sıcak FDM değiştirme (`setFdm`).
+- `src/main.ts` & `src/environment/PlaceholderScene.ts`: Sim döngüsü render döngüsüne bağlandı, geçici uçak bloğunun poz/oryantasyonu interpole durumdan beslendi; F3 paneline aktif FDM, fizik Hz/adım/α, konum ve IAS/ALT/AoA satırları eklendi.
+- `vite.config.ts`: `@types/node` gerektirmeden standart `URL` ile `@` alias çözümlemesi düzeltildi.
+- Testler: `tests/math.test.ts` (6 test) ve `tests/simulationLoop.test.ts` (4 test: 30 FPS vs 240 FPS kare hızından bağımsız 120 adım/sn, 0-adımlı kare interpolasyonu, spiral-of-death sınırı, pause).
+
+**Doğrulama (gerçek çıktılar)**
+- `npm run typecheck` (`tsc --noEmit`) ✅
+- `npm run lint` (`eslint src tests`) ✅
+- `npm test` (`vitest run`) → 2 dosya, 10/10 test geçti ✅
+- `npm run build` → `dist/assets/index-*.js` 541.38 kB (gzip 134.57 kB) ✅
+- Tarayıcı duman testi (`node scripts/smoke.mjs`, Apple M4 / ANGLE Metal): konsol hatası yok, 60 FPS, `FDM: idle-stub`, `Physics: 120 Hz (2 step, α=0.15)`, `Position: 0.0, 1.4, -20.0 m`. Ekran görüntüsü: `screenshots/step-1.2.png`.
+
+**Sıradaki** — 1.3 JSBSim wasm spike (zaman kutulu) → karar D1.

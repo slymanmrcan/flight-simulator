@@ -11,11 +11,15 @@ import {
 } from 'three';
 import { DEG2RAD } from '@/utils/math';
 
+export interface PlaceholderSceneHandles {
+  aircraftPlaceholder: Mesh;
+}
+
 /**
- * TEMPORARY placeholder environment for step 1.1.
- * Replaced by terrain (Phase 2) and atmosphere (Phase 3).
+ * TEMPORARY placeholder environment for steps 1.1–1.5.
+ * Replaced by terrain (Phase 2), aircraft (1.6) and atmosphere (Phase 3).
  */
-export function createPlaceholderScene(scene: Scene): void {
+export function createPlaceholderScene(scene: Scene): PlaceholderSceneHandles {
   const skyColor = new Color(0x9fb8d3);
   scene.background = skyColor;
   scene.fog = new Fog(skyColor, 2000, 25000);
@@ -26,11 +30,9 @@ export function createPlaceholderScene(scene: Scene): void {
   const sun = new DirectionalLight(0xffe2c0, 3.0);
   const elev = 18 * DEG2RAD;
   const azim = 250 * DEG2RAD;
-  sun.position.set(
-    Math.cos(elev) * Math.sin(azim),
-    Math.sin(elev),
-    Math.cos(elev) * Math.cos(azim),
-  ).multiplyScalar(1000);
+  sun.position
+    .set(Math.cos(elev) * Math.sin(azim), Math.sin(elev), Math.cos(elev) * Math.cos(azim))
+    .multiplyScalar(1000);
   scene.add(sun);
 
   const ground = new Mesh(
@@ -50,10 +52,12 @@ export function createPlaceholderScene(scene: Scene): void {
   scene.add(runway);
 
   // Scale reference: ~C172-sized block (8.3 m long, 11 m span) until the aircraft lands in 1.6.
-  const ref = new Mesh(
+  const aircraftPlaceholder = new Mesh(
     new BoxGeometry(11, 2.7, 8.3),
     new MeshStandardMaterial({ color: 0xe8e8e8, roughness: 0.4, metalness: 0.1 }),
   );
-  ref.position.set(0, 1.35, -20);
-  scene.add(ref);
+  aircraftPlaceholder.position.set(0, 1.35, -20);
+  scene.add(aircraftPlaceholder);
+
+  return { aircraftPlaceholder };
 }
