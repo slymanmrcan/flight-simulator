@@ -4,6 +4,7 @@ import { SimulationLoop } from '@/core/SimulationLoop';
 import { DebugOverlay } from '@/debug/DebugOverlay';
 import { createPlaceholderScene } from '@/environment/PlaceholderScene';
 import { IdleFlightDynamics } from '@/physics/FlightDynamics';
+import { createJsbsimSdk } from '@/physics/jsbsim/loadJsbsim';
 import { M_TO_FT, MPS_TO_KT, RAD2DEG } from '@/utils/math';
 
 function bootstrap(): void {
@@ -26,6 +27,18 @@ function bootstrap(): void {
   engine.camera.lookAt(0, 1.5, -40);
 
   const debug = new DebugOverlay(engine.renderer);
+  debug.setExtra('JSBSim', 'loading...');
+
+  // Verify JSBSim WASM streaming load in browser; Step 1.4 wires this SDK into JsbsimFlightDynamics.
+  void createJsbsimSdk()
+    .then((sdk) => {
+      debug.setExtra('JSBSim', 'wasm ready');
+      sdk.destroy();
+    })
+    .catch((err: unknown) => {
+      debug.setExtra('JSBSim', 'load failed');
+      console.error('JSBSim WASM yüklenemedi:', err);
+    });
 
   engine.onUpdate((ctx) => {
     const state = sim.update(ctx.dt);

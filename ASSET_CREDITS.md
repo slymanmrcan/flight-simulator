@@ -23,6 +23,7 @@ Projede kullanılan her 3. parti asset burada listelenir. **Yalnızca gerçekten
 | — | — | — |
 
 ## Yazılım lisansları
-| Paket | Lisans |
-|---|---|
-| (kurulumda doldurulacak) | |
+| Paket | Lisans | Not |
+|---|---|---|
+| `three` (`0.187.0`) | MIT | 3B render motoru |
+| `@0x62/jsbsim-wasm` (`1.2.4-beta.4`) | SDK: **MIT**, WASM (`JSBSim`): **LGPL-2.1** | Değiştirilmemiş `.wasm`/`.mjs` kullanılır; `public/THIRD_PARTY_LICENSES.txt` ile kaynak ve LGPL-2.1 bildirimi statik çıktıda sunulur. Upstream GPL uçak XML'leri (`c172x`/`c172p`) **kullanılmaz** (kendi clean-room C172 XML tanımımız yazılır). |

@@ -50,3 +50,27 @@ Her oturum sonunda: ne yapıldı, ne doğrulandı (gerçek komut/çıktı), sır
 - Tarayıcı duman testi (`node scripts/smoke.mjs`, Apple M4 / ANGLE Metal): konsol hatası yok, 60 FPS, `FDM: idle-stub`, `Physics: 120 Hz (2 step, α=0.15)`, `Position: 0.0, 1.4, -20.0 m`. Ekran görüntüsü: `screenshots/step-1.2.png`.
 
 **Sıradaki** — 1.3 JSBSim wasm spike (zaman kutulu) → karar D1.
+
+---
+
+## 2026-12-27 — Oturum 2 (devam): Adım 1.3 — JSBSim WASM spike & Karar D1
+**Yapılanlar & Bulgular**
+- `@0x62/jsbsim-wasm@1.2.4-beta.4` paketi incelendi ve kuruldu (`jsbsim_wasm.wasm` 1.59 MB ham / **493 kB gzip**).
+- **Performans ölçümü (Apple M4, Node v26):** WASM ilk yükleme ~18.6 ms; 120 Hz sabit adımda her adımda 8 özellik yazma + `sdk.run()` + 22 özellik okuma toplam **13.5 µs/adım** (1 sn gerçek uçuş başına yalnızca **1.62 ms CPU**).
+- **Özellik & arazi doğrulaması:**
+  - `FGPiston` (180 HP O-360) + `FGPropeller` (75" sabit hatveli pervane) + 3 noktalı `BOGEY` iniş takımı MEMFS üzerinden sorunsuz yüklendi; pervane torku / sola çekme eğilimi ve statik itki (~652 lbf) doğal çalışıyor.
+  - `position/terrain-elevation-asl-ft` **yazılabilir (`RW`)** olarak doğrulandı (yükseltilmiş pistlerde iniş takımı `WOW=1` ile oturuyor). *Bilinen sınır:* C++ `FGGroundCallback` sanal sınıfı embind'de açık olmadığı için JSBSim temas düzlemi normali dikey `(0,1,0)` kabul ediyor; düzleştirilmiş pistlerde (dağ pistleri dahil) birebir doğru, pist dışı dik yamaç/su/engel çarpışmaları adaptör katmanında `EnvironmentQuery.groundAt(x, z)` ile ek olarak denetlenecek.
+  - WGS-84 yarıçapı (`6378137 m`) üzerinden `(x, y, z)` ↔ `(lat-gc-rad, long-gc-rad, h-sl-ft)` dönüşümü ve `resetToInitialConditions` 15 km mesafede `<0.001 m` hatayla doğrulandı.
+- **Lisans denetimi & Karar D1:**
+  - SDK MIT, değiştirilmemiş WASM LGPL-2.1 → `public/THIRD_PARTY_LICENSES.txt` ve `ASSET_CREDITS.md` eklendi.
+  - Upstream JSBSim `c172x.xml` ve FlightGear `c172p.xml` dosyaları **GPL-2.0** olduğu için **reddedildi**.
+  - **Karar D1:** Yetkili FDM olarak `@0x62/jsbsim-wasm` kabul edildi; uçak/motor/pervane XML tanımları açık havacılık literatürü (NACA 2412 / C172 POH / ders kitabı türevleri) kullanılarak %100 orijinal **clean-room XML** olarak Adım 1.4'te yazılacak.
+- **Kod:** `src/physics/jsbsim/loadJsbsim.ts`, `src/physics/jsbsim/jsbsim-wasm.d.ts`, `tests/jsbsimSpike.test.ts` eklendi; `src/main.ts` içinde tarayıcıda streaming WASM yüklemesi F3 paneline (`JSBSim: wasm ready`) bağlandı.
+
+**Doğrulama (gerçek çıktılar)**
+- `npm run typecheck` ✅, `npm run lint` ✅
+- `npm test` → 3 dosya, 11/11 test geçti (`tests/jsbsimSpike.test.ts` 36 ms) ✅
+- `npm run build` → `dist/assets/jsbsim_wasm-*.wasm` (493.01 kB gzip) sorunsuz üretildi ✅
+- Tarayıcı duman testi (`node scripts/smoke.mjs`, Chromium + ANGLE Metal): konsol hatası yok, 404 yok, F3 panelinde `JSBSim: wasm ready`, 60 FPS ✅
+
+**Sıradaki** — 1.4 JSBSim `FlightDynamics` adaptörü + clean-room C172 XML + fizik birim testleri (kalkış hızı, düz uçuş, tırmanış, süzülme, stall).

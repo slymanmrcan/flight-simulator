@@ -4,8 +4,8 @@
 | | |
 |---|---|
 | **Şu anki faz** | Faz 1 — Oynanabilir temel |
-| **Son tamamlanan adım** | **1.2** Sabit adımlı (120 Hz) sim döngüsü + interpolasyon + `FlightDynamics` arayüzü |
-| **Sıradaki adım** | **1.3** JSBSim wasm spike (zaman kutulu) → karar D1 |
+| **Son tamamlanan adım** | **1.3** JSBSim WASM spike + karar D1 (JSBSim + clean-room C172 XML) |
+| **Sıradaki adım** | **1.4** JSBSim `FlightDynamics` adaptörü + clean-room C172 XML + fizik birim testleri |
 | **Bekleyen (kullanıcı)** | Uçak modeli indirme (Sketchfab) — bloklamaz |
 | **Son güncelleme** | 2026-12-27 |
 
@@ -14,12 +14,12 @@
 ### İlerleme
 ```
 Faz 0 Hazırlık        ████████░░ 5/6  (uçak modeli bekleniyor)
-Faz 1 Oynanabilir     ██░░░░░░░░ 2/10
+Faz 1 Oynanabilir     ███░░░░░░░ 3/10
 Faz 2 Dünya           ░░░░░░░░░░ 0/9
 Faz 3 Görsel kalite   ░░░░░░░░░░ 0/7
 Faz 4 Sürükleyicilik  ░░░░░░░░░░ 0/7
 Faz 5 QA              ░░░░░░░░░░ 0/6
-TOPLAM                           7/45
+TOPLAM                           8/45
 ```
 
 ---
@@ -38,7 +38,7 @@ Kural: Her madde küçük, tek oturumda bitirilebilir ve sonunda oyun çalışı
 ## Faz 1 — Oynanabilir temel
 - [x] 1.1 Vite + TS + Three iskeleti, render loop, `src/` modül yapısı, ESLint/Prettier, Vitest
 - [x] 1.2 Sabit adımlı (120 Hz) sim döngüsü + interpolasyon; `FlightDynamics` arayüzü
-- [ ] 1.3 JSBSim wasm spike (zaman kutulu) → karar D1
+- [x] 1.3 JSBSim wasm spike (zaman kutulu) → karar D1
 - [ ] 1.4 FDM implementasyonu (JSBSim veya 6-DOF) + birim testleri (kalkış hızı, süzülme, stall)
 - [ ] 1.5 Düz zemin + 1500 m pist, iniş takımı yay-sönüm, fren, burun tekerleği yönlendirme
 - [ ] 1.6 Geçici uçak modeli (prosedürel C172 veya indirilen GLB) + kontrol yüzeyi bağlama

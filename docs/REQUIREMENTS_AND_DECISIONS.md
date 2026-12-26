@@ -33,8 +33,8 @@ GTX 1650 / Ryzen 5500U üzerinde ölçüm yapamam. Bu Mac'te ölçüm yapılacak
 | `postprocessing` | Zlib | ✅ | Takram paketleri buna peer-dep |
 | `@takram/three-atmosphere` | MIT | ✅ aday | Rayleigh/Mie, sky, aerial perspective, sun/sky light |
 | `@takram/three-clouds` | MIT | ✅ aday | Volumetrik, temporal; ağır — Low/Medium için fallback gerekli |
-| `@0x62/jsbsim-wasm` | SDK: MIT, JSBSim: **LGPL-2.1** | 🧪 spike | Statik sitede LGPL uyumu: değiştirilmemiş wasm + kaynak linki/lisans dosyası |
-| JSBSim `c172p/c172x` XML | Upstream başlıklara bakılacak | 🧪 | Bazı FlightGear dosyalarında GPL/ek kısıtlar var → başlıklar tek tek denetlenecek |
+| `@0x62/jsbsim-wasm` | SDK: MIT, JSBSim: **LGPL-2.1** | ✅ kabul (D1) | `1.2.4-beta.4`: 120 Hz adım ~13.5 µs, `.wasm` 493 kB gzip, Node + Vite/Chromium doğrulandı |
+| JSBSim `c172p/c172x` XML | **GPL-2.0** (denetlendi) | ❌ reddedildi | Upstream `c172x.xml` GPL olduğu için kullanılmaz; açık literatürden clean-room C172 XML yazılacak |
 | `three-mesh-bvh` | MIT | ✅ | Bina/uçak raycast & çarpışma |
 | `three-custom-shader-material` | MIT | ✅ aday | Arazi/su shader'ını PBR üzerine genişletmek için |
 | `simplex-noise` | MIT | ✅ | Deterministik (seeded PRNG ile) |
@@ -45,7 +45,7 @@ GTX 1650 / Ryzen 5500U üzerinde ölçüm yapamam. Bu Mac'te ölçüm yapılacak
 ## 4. Açık kararlar (önerilerim varsayılan kabul edilir, itiraz edersen değişir)
 | # | Karar | Önerim |
 |---|---|---|
-| D1 | FDM | Önce 1 günlük JSBSim spike; 120 Hz'de stabil + lisans temizse JSBSim, değilse kendi 6-DOF modelimiz. Her iki durumda `FlightDynamics` arayüzü. |
+| D1 | FDM | ✅ **Karar verildi (1.3):** `@0x62/jsbsim-wasm` (120 Hz'de ~13.5 µs/adım, LGPL-2.1) + kendi orijinal clean-room C172 XML tanımımız (upstream GPL XML'ler kullanılmaz). `FlightDynamics` arayüzü korunur. |
 | D2 | Arazi kaynağı | Tamamen prosedürel (seed) + offline bake edilmiş heightmap (Float16, worker'da). Gerçek DEM opsiyonel ileri adım. |
 | D3 | Dünya ölçeği | 40×40 km, chunk 1 km, quadtree LOD; floating origin kamerada. |
 | D4 | Bulut | Takram clouds (High/Ultra) + ucuz 2.5B billboard/impostor bulut (Low/Medium). |
