@@ -99,3 +99,29 @@ Her oturum sonunda: ne yapıldı, ne doğrulandı (gerçek komut/çıktı), sır
 - Tarayıcı duman testi (`node scripts/smoke.mjs`, Chromium + ANGLE Metal / Apple M4): konsol hatası yok, 404 yok, 60 FPS, `FDM: jsbsim-wasm`, `Position: -0.0, 1.4, -20.0 m`, `Engine: 746 RPM · Thr 0% · Fuel 79%`, `Forces: L 0.0 · D 0.00 · T 0.17 · W 10.0 kN`. Ekran görüntüsü: `screenshots/step-1.4.png` ✅
 
 **Sıradaki** — 1.5 Düz zemin + 1500 m pist, iniş takımı yay-sönüm, fren, burun tekerleği yönlendirme.
+
+---
+
+## 2026-12-27 — Oturum 3 (devam): Adım 1.5 — Düz zemin, 1500 m ICAO pist, iniş takımı yay-sönüm, fren & burun tekerleği yönlendirme
+**Yapılanlar**
+- **Pist veri modeli & ortak zemin sorgusu (`src/airports/`):**
+  - `MainAirport.ts`: `MAIN_RUNWAY` (`1500 m × 30 m`, Pist `36/18`, banket + aşım alanı tanımları) ve eşik hizalama yardımcısı `getRunwayThresholdSpawn`.
+  - `FlatRunwayEnvironment.ts`: Hem render hem FDM tarafından paylaşılan `EnvironmentQuery` implementasyonu; pist kaplamasında `'asphalt'`, banket/aşım kuşağında `'dirt'`, çevredeki düz ovada `'grass'` döndürür (eğimli/yükseltilmiş pistleri de destekler).
+- **1500 m ICAO pist ve zemin görseli (`src/airports/RunwayMesh.ts`, `src/environment/PlaceholderScene.ts`):**
+  - Anizotropik filtreli, `polygonOffset` ile z-fighting korumalı yüksek çözünürlüklü prosedürel asfalt kaplama: kenar çizgileri, eşik piyano şeritleri, `36` / `18` pist numaraları, kesikli orta hat, 150/225 m temas bölgesi işaretleri, 300 m hedefleme blokları, lastik aşınma izleri ve sıkıştırılmış banket/aşım tabanı.
+  - Düz zemin üzerine hız ve sapma algısını netleştiren doğal tonlu prosedürel çayır dokusu eklendi.
+- **İniş takımı, fren ve burun tekerleği yönlendirmesi (`skyhawk172.xml`, `FlightDynamics.ts`, `JsbsimFlightDynamics.ts`, `main.ts`):**
+  - `NOSE` ve `LEFT_MAIN`/`RIGHT_MAIN` dikmelerine oleo/yay-çelik geri-sekme sönümü (`damping_coeff_rebound`: `1500` ve `2600 lbs/ft/s`) eklendi; kuyruk sürtmesi (`TAIL_SKID`) ve kanat ucu teması (`LEFT_WINGTIP`, `RIGHT_WINGTIP`) için `STRUCTURE` temas noktaları tanımlandı.
+  - Hıza duyarlı bungee burun tekerleği yönlendirmesi: düşük taksi hızlarında dar dönüşler için **±22°**, yüksek hız koşularında (55–60 kt) aşırı sapmayı önlemek için **±4.5°** (`FlightState.noseSteerRad` olarak dışa açıldı).
+  - Yüzeye bağlı yuvarlanma ve frenleme sürtünmesi (`asphalt` vs `dirt` vs `grass`) `runIc()` sonrasında da korunacak şekilde bağlandı; temas anı dikey hızına göre normal iniş / sert iniş (`hardLanding`, `> 3.0 m/s`) / kaza (`crashed`, `> 8.5 m/s` veya yüksek hızda kanat ucu çarpması) ayrımı eklendi.
+  - F3 paneline `Ground` satırı (`asphalt · WOW 1 · Gear 0.20/0.27/0.26 · Steer 0.0°`) eklendi.
+- **Birim testleri (`tests/groundAndRunway.test.ts`):**
+  - 5 yeni test: `1500 m × 30 m` asfalt / banket / çim eşlemesi, açılı/yükseltilmiş pist sorgusu, iniş darbesi sönümleme (sekmeden oturma + normal vs sert iniş ayrımı), frenlemede burun dikmesine ağırlık transferi ve asfalt vs çim duruş/yuvarlanma farkı, düşük hız taksi (±22°) vs yüksek hız (55 kt, <7°) bungee burun tekerleği yönlendirmesi.
+
+**Doğrulama (gerçek çıktılar)**
+- `./node_modules/.bin/tsc --noEmit` ✅, `./node_modules/.bin/eslint src tests` ✅
+- `npm test` (`vitest run`) → 5 dosya, **26/26 test geçti** (720 ms) ✅
+- `npm run build` → `dist/assets/index-*.js` 667.86 kB (gzip 173.24 kB) ✅
+- Tarayıcı duman testi (`node scripts/smoke.mjs`, Chromium + ANGLE Metal / Apple M4): konsol hatası yok, 404 yok, 60 FPS, 4 draw call, 18 üçgen, `Ground: asphalt · WOW 1 · Gear 0.20/0.27/0.26 · Steer 0.0°`. Ekran görüntüsü: `screenshots/step-1.5.png` ✅
+
+**Sıradaki** — 1.6 Geçici uçak modeli (prosedürel C172 veya indirilen GLB) + kontrol yüzeyi bağlama.

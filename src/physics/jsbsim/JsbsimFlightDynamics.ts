@@ -26,16 +26,21 @@ import { clamp, DEG2RAD, FT_TO_M, KT_TO_MPS, M_TO_FT } from '@/utils/math';
 const DEFAULT_SEA_RADIUS_M = 6378137.0;
 const CRASH_MAX_G = 9.0;
 const CRASH_MAX_SINK_MPS = 8.5;
+const HARD_LANDING_SINK_MPS = 3.0;
 const CRASH_MIN_CG_CLEARANCE_M = 0.45;
 const CRASH_MAX_GROUND_BANK_RAD = 72 * DEG2RAD;
 const CRASH_MAX_GROUND_PITCH_RAD = 55 * DEG2RAD;
 
-const SURFACE_ROLLING_FACTOR: Record<SurfaceType, number> = {
-  asphalt: 1.0,
-  dirt: 1.8,
-  grass: 2.2,
-  rock: 3.5,
-  water: 6.0,
+const BASE_ROLLING_FRICTION = 0.024;
+const BASE_STATIC_FRICTION = 0.8;
+const BASE_DYNAMIC_FRICTION = 0.55;
+
+const SURFACE_FRICTION: Record<SurfaceType, { rolling: number; braking: number }> = {
+  asphalt: { rolling: 1.0, braking: 1.0 },
+  dirt: { rolling: 1.8, braking: 0.78 },
+  grass: { rolling: 2.5, braking: 0.62 },
+  rock: { rolling: 3.5, braking: 0.7 },
+  water: { rolling: 6.0, braking: 0.2 },
 };
 
 export interface JsbsimFlightDynamicsOptions extends CreateJsbsimOptions {
@@ -196,6 +201,7 @@ export class JsbsimFlightDynamics implements FlightDynamics {
     }
 
     this.applyWind(wind);
+    this.applySurfaceFriction(ground.surface, true);
     this.writeControlProperties(this.lastControls, true);
     this.setEngineState(engineRunning, true);
 
@@ -216,6 +222,7 @@ export class JsbsimFlightDynamics implements FlightDynamics {
     }
 
     this.state.crashed = false;
+    this.state.hardLanding = false;
     this.syncStateFromSdk(terrainHeightM, ground.surface, false);
   }
 
@@ -262,9 +269,15 @@ export class JsbsimFlightDynamics implements FlightDynamics {
 
     this.syncStateFromSdk(postGround.height, postGround.surface, true);
 
-    // Touchdown sink-rate check when transitioning from airborne to ground contact.
-    if (!prevOnGround && this.state.onGround && prevVerticalSpeed < -CRASH_MAX_SINK_MPS) {
-      this.state.crashed = true;
+    // Touchdown sink-rate classification when transitioning from airborne to wheel contact.
+    if (!prevOnGround && this.state.onGround) {
+      if (prevVerticalSpeed < -CRASH_MAX_SINK_MPS) {
+        this.state.crashed = true;
+      } else if (prevVerticalSpeed < -HARD_LANDING_SINK_MPS) {
+        this.state.hardLanding = true;
+      }
+    } else if (!this.state.onGround && this.state.altitudeAGL > 5.0) {
+      this.state.hardLanding = false;
     }
   }
 
@@ -313,10 +326,13 @@ export class JsbsimFlightDynamics implements FlightDynamics {
   private applySurfaceFriction(surface: SurfaceType, force: boolean): void {
     if (!force && surface === this.lastSurface) return;
     this.lastSurface = surface;
-    const factor = SURFACE_ROLLING_FACTOR[surface];
-    this.sdk.setPropertyValue('gear/unit/rolling_friction-factor', factor);
-    this.sdk.setPropertyValue('gear/unit[1]/rolling_friction-factor', factor);
-    this.sdk.setPropertyValue('gear/unit[2]/rolling_friction-factor', factor);
+    const { rolling, braking } = SURFACE_FRICTION[surface];
+    const sdk = this.sdk;
+    for (const unit of ['gear/unit', 'gear/unit[1]', 'gear/unit[2]']) {
+      sdk.setPropertyValue(`${unit}/rolling_friction_coeff`, BASE_ROLLING_FRICTION * rolling);
+      sdk.setPropertyValue(`${unit}/static_friction_coeff`, BASE_STATIC_FRICTION * braking);
+      sdk.setPropertyValue(`${unit}/dynamic_friction_coeff`, BASE_DYNAMIC_FRICTION * braking);
+    }
   }
 
   private applyWind(windEnuMps: Readonly<{ x: number; y: number; z: number }>): void {
@@ -417,11 +433,16 @@ export class JsbsimFlightDynamics implements FlightDynamics {
     s.aoa = sdk.getPropertyValue('aero/alpha-rad');
     s.sideslip = sdk.getPropertyValue('aero/beta-rad');
 
-    const wow = sdk.getPropertyValue('gear/wow') > 0.5;
-    s.onGround = wow;
+    const wheelWow =
+      sdk.getPropertyValue('gear/unit/WOW') > 0.5 ||
+      sdk.getPropertyValue('gear/unit[1]/WOW') > 0.5 ||
+      sdk.getPropertyValue('gear/unit[2]/WOW') > 0.5;
+    s.onGround = wheelWow;
+    s.groundSurface = surface;
+    s.noseSteerRad = sdk.getPropertyValue('fcs/steer-pos-deg') * DEG2RAD;
 
     const nz = sdk.getPropertyValue('accelerations/Nz');
-    s.gLoad = wow && s.ias < 2.0 && Math.abs(nz) < 0.05 ? 1.0 : nz;
+    s.gLoad = wheelWow && s.ias < 2.0 && Math.abs(nz) < 0.05 ? 1.0 : nz;
 
     s.rpm = Math.max(0, sdk.getPropertyValue('propulsion/engine/engine-rpm'));
     s.throttle = this.lastControls.throttle;
@@ -458,17 +479,27 @@ export class JsbsimFlightDynamics implements FlightDynamics {
     s.forces.thrust = sdk.getPropertyValue('propulsion/engine/thrust-lbs') * LBF_TO_N;
     s.forces.weight = sdk.getPropertyValue('inertia/weight-lbs') * LBF_TO_N;
 
-    s.stalling = !wow && s.ias > 8.0 && s.aoa >= this.model.stallAoaRad;
+    s.stalling = !wheelWow && s.ias > 8.0 && s.aoa >= this.model.stallAoaRad;
 
     if (evaluateCrash && !s.crashed) {
       const hitTerrain = altM < groundHeightM + CRASH_MIN_CG_CLEARANCE_M;
-      const hitWater = surface === 'water' && (wow || altM < groundHeightM + 1.1);
-      const structuralOverload = !wow && Math.abs(s.gLoad) > CRASH_MAX_G;
+      const hitWater = surface === 'water' && (wheelWow || altM < groundHeightM + 1.1);
+      const structuralOverload = !wheelWow && Math.abs(s.gLoad) > CRASH_MAX_G;
       const invertedGroundImpact =
         s.altitudeAGL < 1.8 &&
         (Math.abs(phi) > CRASH_MAX_GROUND_BANK_RAD || Math.abs(theta) > CRASH_MAX_GROUND_PITCH_RAD);
+      const highSpeedWingtipStrike =
+        s.tas > 12.0 &&
+        (sdk.getPropertyValue('gear/unit[4]/WOW') > 0.5 ||
+          sdk.getPropertyValue('gear/unit[5]/WOW') > 0.5);
 
-      if (hitTerrain || hitWater || structuralOverload || invertedGroundImpact) {
+      if (
+        hitTerrain ||
+        hitWater ||
+        structuralOverload ||
+        invertedGroundImpact ||
+        highSpeedWingtipStrike
+      ) {
         s.crashed = true;
       }
     }

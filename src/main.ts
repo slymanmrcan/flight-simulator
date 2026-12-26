@@ -1,5 +1,7 @@
 import './styles.css';
 import { C172_CLEANROOM_MODEL } from '@/aircraft/c172/c172Model';
+import { FlatRunwayEnvironment } from '@/airports/FlatRunwayEnvironment';
+import { getRunwayThresholdSpawn, MAIN_RUNWAY } from '@/airports/MainAirport';
 import { Engine } from '@/core/Engine';
 import { SimulationLoop } from '@/core/SimulationLoop';
 import { DebugOverlay } from '@/debug/DebugOverlay';
@@ -8,9 +10,15 @@ import { IdleFlightDynamics, type FlightInitState } from '@/physics/FlightDynami
 import { JsbsimFlightDynamics } from '@/physics/jsbsim/JsbsimFlightDynamics';
 import { M_TO_FT, MPS_TO_FPM, MPS_TO_KT, RAD2DEG } from '@/utils/math';
 
+const thresholdSpawn = getRunwayThresholdSpawn(
+  MAIN_RUNWAY,
+  C172_CLEANROOM_MODEL.staticGroundCgHeightM,
+  25,
+);
+
 const INITIAL_SPAWN: FlightInitState = {
-  position: { x: 0, y: C172_CLEANROOM_MODEL.staticGroundCgHeightM, z: -20 },
-  heading: 0,
+  position: thresholdSpawn.position,
+  heading: thresholdSpawn.heading,
   airspeed: 0,
   throttle: 0,
   engineRunning: true,
@@ -22,18 +30,22 @@ function bootstrap(): void {
   if (!container) throw new Error('#app bulunamadı');
 
   const engine = new Engine(container);
-  const { aircraftPlaceholder } = createPlaceholderScene(engine.scene);
+  const maxAnisotropy = engine.renderer.capabilities.getMaxAnisotropy();
+  const { aircraftPlaceholder } = createPlaceholderScene(engine.scene, maxAnisotropy);
+  const airfieldEnv = new FlatRunwayEnvironment([MAIN_RUNWAY]);
 
   // Start rendering immediately while JSBSim WASM compiles and initializes asynchronously.
-  const sim = new SimulationLoop(new IdleFlightDynamics(INITIAL_SPAWN));
+  const sim = new SimulationLoop(new IdleFlightDynamics(INITIAL_SPAWN), {
+    environment: airfieldEnv,
+  });
 
-  // Temporary static view of the runway threshold until ChaseCamera lands in 1.8.
-  engine.camera.position.set(-18, 6, 12);
-  engine.camera.lookAt(0, 1.5, -40);
+  // Elevated rear-quarter view showing RWY 36 threshold piano keys, digits & centerline until 1.8 ChaseCamera.
+  engine.camera.position.set(-16, 8.5, 16);
+  engine.camera.lookAt(0, 1.2, -55);
 
   const debug = new DebugOverlay(engine.renderer);
 
-  void JsbsimFlightDynamics.create(INITIAL_SPAWN)
+  void JsbsimFlightDynamics.create(INITIAL_SPAWN, { environment: airfieldEnv })
     .then((jsbsimFdm) => {
       sim.setFdm(jsbsimFdm);
     })
@@ -74,6 +86,10 @@ function bootstrap(): void {
       `${s.rpm.toFixed(0)} RPM · Thr ${(s.throttle * 100).toFixed(0)}% · Fuel ${(s.fuel * 100).toFixed(0)}%`,
     );
     debug.setExtra(
+      'Ground',
+      `${s.groundSurface} · WOW ${s.onGround ? 1 : 0} · Gear ${s.gearCompression[0].toFixed(2)}/${s.gearCompression[1].toFixed(2)}/${s.gearCompression[2].toFixed(2)} · Steer ${(s.noseSteerRad * RAD2DEG).toFixed(1)}°`,
+    );
+    debug.setExtra(
       'Forces',
       `L ${(s.forces.lift * 0.001).toFixed(1)} · D ${(s.forces.drag * 0.001).toFixed(2)} · T ${(s.forces.thrust * 0.001).toFixed(2)} · W ${(s.forces.weight * 0.001).toFixed(1)} kN`,
     );
@@ -83,7 +99,12 @@ function bootstrap(): void {
   engine.start();
 
   if (import.meta.env.DEV) {
-    (window as unknown as { __ALTITUDE__: unknown }).__ALTITUDE__ = { engine, sim, debug };
+    (window as unknown as { __ALTITUDE__: unknown }).__ALTITUDE__ = {
+      engine,
+      sim,
+      airfieldEnv,
+      debug,
+    };
   }
 }
 

@@ -132,6 +132,12 @@ export interface FlightState {
   onGround: boolean;
   /** Strut compression `[nose, left, right]` in `[0, 1]`. */
   gearCompression: [number, number, number];
+  /** Actual nosewheel steering angle in rad (`+` = steer right). */
+  noseSteerRad: number;
+  /** Ground surface category currently beneath the aircraft. */
+  groundSurface: SurfaceType;
+  /** Latched when touchdown vertical sink exceeds normal threshold (~600 fpm) without crashing. */
+  hardLanding: boolean;
   stalling: boolean;
   crashed: boolean;
 
@@ -213,6 +219,9 @@ export function createEmptyFlightState(): FlightState {
     brakes: 0,
     onGround: true,
     gearCompression: [0, 0, 0],
+    noseSteerRad: 0,
+    groundSurface: 'asphalt',
+    hardLanding: false,
     stalling: false,
     crashed: false,
     forces: { lift: 0, drag: 0, thrust: 0, weight: 0 },
@@ -253,6 +262,9 @@ export function copyFlightState(src: Readonly<FlightState>, out: FlightState): F
   out.gearCompression[0] = src.gearCompression[0];
   out.gearCompression[1] = src.gearCompression[1];
   out.gearCompression[2] = src.gearCompression[2];
+  out.noseSteerRad = src.noseSteerRad;
+  out.groundSurface = src.groundSurface;
+  out.hardLanding = src.hardLanding;
   out.stalling = src.stalling;
   out.crashed = src.crashed;
 
@@ -307,6 +319,9 @@ export function interpolateFlightState(
   out.gearCompression[0] = lerp(prev.gearCompression[0], curr.gearCompression[0], alpha);
   out.gearCompression[1] = lerp(prev.gearCompression[1], curr.gearCompression[1], alpha);
   out.gearCompression[2] = lerp(prev.gearCompression[2], curr.gearCompression[2], alpha);
+  out.noseSteerRad = lerp(prev.noseSteerRad, curr.noseSteerRad, alpha);
+  out.groundSurface = curr.groundSurface;
+  out.hardLanding = curr.hardLanding;
   out.stalling = curr.stalling;
   out.crashed = curr.crashed;
 
@@ -379,6 +394,9 @@ export class IdleFlightDynamics implements FlightDynamics {
     s.onGround = init.onGround ?? airspeed === 0;
     const restCompression = s.onGround ? 0.25 : 0;
     s.gearCompression = [restCompression, restCompression, restCompression];
+    s.noseSteerRad = 0;
+    s.groundSurface = 'asphalt';
+    s.hardLanding = false;
     s.stalling = false;
     s.crashed = false;
 
@@ -398,6 +416,8 @@ export class IdleFlightDynamics implements FlightDynamics {
     const ground = env.groundAt(s.position.x, s.position.z);
     s.altitudeMSL = s.position.y;
     s.altitudeAGL = Math.max(0, s.position.y - ground.height);
+    s.groundSurface = ground.surface;
+    s.noseSteerRad = controls.yaw * (22 * (Math.PI / 180));
 
     s.engineRunning = controls.engineRunning;
     s.throttle = controls.throttle;
