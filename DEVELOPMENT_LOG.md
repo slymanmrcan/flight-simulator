@@ -74,3 +74,28 @@ Her oturum sonunda: ne yapıldı, ne doğrulandı (gerçek komut/çıktı), sır
 - Tarayıcı duman testi (`node scripts/smoke.mjs`, Chromium + ANGLE Metal): konsol hatası yok, 404 yok, F3 panelinde `JSBSim: wasm ready`, 60 FPS ✅
 
 **Sıradaki** — 1.4 JSBSim `FlightDynamics` adaptörü + clean-room C172 XML + fizik birim testleri (kalkış hızı, düz uçuş, tırmanış, süzülme, stall).
+
+---
+
+## 2026-12-27 — Oturum 3: Adım 1.4 — JSBSim `FlightDynamics` adaptörü, clean-room C172 XML & fizik test paketi
+**Yapılanlar**
+- **Clean-room C172 XML paketi (`src/aircraft/c172/`):**
+  - GPL kaynaklardan bağımsız, açık havacılık literatüründen (NACA 2412 3B kanat eğrileri, Roskam GA kararlılık/kontrol türevleri, NACA 75" 2 palli sabit hatveli pervane $C_T(J)$/$C_P(J)$ tabloları) sıfırdan yazıldı:
+    - `xml/skyhawk172.xml`: 174 ft² kanat, 2250 lbs toplam uçuş ağırlığı (2×125 lbs yakıt + mürettebat), 3 noktalı `BOGEY` iniş takımı, yer etkisi (`kCLge`/`kCDge`), stall sonrası $C_L$ düşüşü ve burun-aşağı $C_m$ toparlanma momenti, Vernier gaz kam eğrisi, flap aktüatörü (0–30°) ve burun tekerleği yönlendirmesi (±16°).
+    - `xml/cleanroom_o360.xml`: 360 in³ atmosferik 4 silindirli piston motor (180 HP @ 2700 RPM, ~650–750 RPM rölanti).
+    - `xml/cleanroom_fp75.xml`: 75" sabit hatveli 2 palli pervane (`C_THRUST` / `C_POWER` tabloları).
+- **Koordinat & FDM adaptörü (`src/physics/jsbsim/`):**
+  - `coords.ts`: Yerel SI ENU metre (`+X` Doğu, `+Y` İrtifa, `-Z` Kuzey) ↔ JSBSim jeosentrik `(lat, lon, h-sl)` dönüşümü ve JSBSim NED 3-2-1 Euler `(psi, theta, phi)` ↔ Three.js kuaterniyon (`YXZ`) çift yönlü sıfır-tahsisli dönüşümleri.
+  - `JsbsimFlightDynamics.ts`: `FlightDynamics` tam implementasyonu (`jsbsim-wasm`); `EnvironmentQuery` zemin yüksekliği, yüzey yuvarlanma sürtünmesi (`asphalt`/`grass`/`dirt`/`rock`) ve 3B rüzgar vektörü köprüsü; motor ateşleme/durdurma, yakıt takibi, dikme sıkışması, stall ve kaza (`crashed`) tespiti; `reset()` üzerinde yakıt tankı ve `simTime(0)` sıfırlaması ile bit-birebir determinizm.
+- **Uygulama & F3 entegrasyonu (`src/main.ts`):**
+  - Başlangıçta `IdleFlightDynamics` ile ilk kareyi bloklamadan çizip WASM hazır olur olmaz `sim.setFdm(jsbsimFdm)` ile canlı geçiş; F3 paneline aktif FDM (`jsbsim-wasm`), dikey hız (`fpm`), motor (`RPM`, gaz %, yakıt %) ve aerodinamik kuvvetler (`L / D / T / W` kN) eklendi.
+- **Fizik birim testleri (`tests/jsbsimFlightDynamics.test.ts`):**
+  - `docs/TEST_PLAN.md` §A kapsamındaki 10 yeni test: koordinat/kuaterniyon round-trip (40×40 km), yükseltilmiş pistte (420 m MSL) süspansiyon/rölanti dengesi, pist hızlanması (~308 m'de 55 KIAS, <45 kt yerde kalma, rotasyon ve tırmanış), ~2400 RPM düz uçuş (100–115 KTAS, `|VS| <= 100 fpm`), 74 KIAS deniz seviyesi tırmanış (600–750 fpm), motor kapalı 68 KIAS süzülme (~9:1), flapsız (~48 KIAS) ve tam flaplı (~41 KIAS) stall + <300 ft kayıpla toparlanma, 30° yatışta koordinesiz dönüşte irtifa kaybı, 60 kt'dan frenle düz duruş, bit-birebir determinizm ve baş rüzgarı tepkisi.
+
+**Doğrulama (gerçek çıktılar)**
+- `./node_modules/.bin/tsc --noEmit` ✅, `./node_modules/.bin/eslint src tests` ✅
+- `npm test` (`vitest run`) → 4 dosya, **21/21 test geçti** (toplam 652 ms) ✅
+- `npm run build` → `dist/assets/index-*.js` 660.25 kB (gzip 170.50 kB) + `jsbsim_wasm-*.wasm` (gzip 493.01 kB) ✅
+- Tarayıcı duman testi (`node scripts/smoke.mjs`, Chromium + ANGLE Metal / Apple M4): konsol hatası yok, 404 yok, 60 FPS, `FDM: jsbsim-wasm`, `Position: -0.0, 1.4, -20.0 m`, `Engine: 746 RPM · Thr 0% · Fuel 79%`, `Forces: L 0.0 · D 0.00 · T 0.17 · W 10.0 kN`. Ekran görüntüsü: `screenshots/step-1.4.png` ✅
+
+**Sıradaki** — 1.5 Düz zemin + 1500 m pist, iniş takımı yay-sönüm, fren, burun tekerleği yönlendirme.

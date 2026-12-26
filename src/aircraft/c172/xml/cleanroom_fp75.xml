@@ -1,0 +1,43 @@
+<?xml version="1.0"?>
+<!--
+  ALTITUDE Clean-Room Fixed-Pitch Propeller Definition: cleanroom_fp75
+  License: Original work authored from scratch for ALTITUDE using NACA 2-blade 75-inch
+  general aviation fixed-pitch propeller advance-ratio characteristics (blade angle ~22 deg @ 0.75R).
+  No GPL/FlightGear/JSBSim aircraft repository files were copied or derived from.
+-->
+<propeller name="cleanroom_fp75" version="1.01">
+  <ixx>1.65</ixx>
+  <diameter unit="IN">75.0</diameter>
+  <numblades>2</numblades>
+  <constspeed>0</constspeed>
+
+  <table name="C_THRUST" type="internal">
+    <tableData>
+      0.00   0.0665
+      0.15   0.0660
+      0.30   0.0655
+      0.45   0.0655
+      0.60   0.0580
+      0.75   0.0455
+      0.90   0.0255
+      0.99   0.0000
+      1.15  -0.0380
+      1.35  -0.0820
+    </tableData>
+  </table>
+
+  <table name="C_POWER" type="internal">
+    <tableData>
+      0.00   0.0565
+      0.15   0.0560
+      0.30   0.0545
+      0.45   0.0510
+      0.60   0.0450
+      0.75   0.0360
+      0.90   0.0225
+      0.99   0.0080
+      1.15  -0.0120
+      1.35  -0.0420
+    </tableData>
+  </table>
+</propeller>

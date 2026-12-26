@@ -149,6 +149,10 @@ export interface FlightInitState {
   airspeed?: number;
   /** Initial throttle `[0, 1]`. Default `0`. */
   throttle?: number;
+  /** Initial normalized flap setting `[0, 1]`. Default `0`. */
+  flaps?: number;
+  /** Initial elevator pitch trim `[-1, 1]`. Default `0`. */
+  pitchTrim?: number;
   /** Whether the engine starts running. Default `true`. */
   engineRunning?: boolean;
   /** Whether the aircraft starts resting on its landing gear. Default `true` if airspeed === 0. */
