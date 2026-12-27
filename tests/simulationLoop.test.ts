@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FIXED_STEP_DT, FIXED_STEP_HZ, SimulationLoop } from '@/core/SimulationLoop';
 import {
+  createDefaultControls,
   createEmptyFlightState,
   IdleFlightDynamics,
   type ControlInputs,
@@ -79,6 +80,50 @@ describe('SimulationLoop (120 Hz fixed-step)', () => {
     expect(sim.stats.stepsLastFrame).toBe(0);
     expect(sim.stats.alpha).toBeCloseTo(0.75, 8);
     expect(s2.position.z).toBeCloseTo(-0.75 * stepDist, 8);
+  });
+
+  it('clears stale controls on reset and retains the requested settings on the next tick', () => {
+    const sim = new SimulationLoop(new IdleFlightDynamics());
+    const position = { x: 0, y: 1.38, z: -25 };
+    sim.setControls({
+      ...createDefaultControls(),
+      throttle: 1,
+      roll: 1,
+      pitch: 1,
+      yaw: 1,
+      brakes: 1,
+    });
+    sim.update(FIXED_STEP_DT);
+    sim.reset({ position, throttle: 0 });
+    sim.update(FIXED_STEP_DT);
+    expect(sim.getControls()).toEqual(createDefaultControls());
+    expect(sim.getPhysicsState().throttle).toBe(0);
+
+    const settings = { throttle: 0.2, flaps: 0.5, pitchTrim: -0.1, engineRunning: false };
+    sim.reset({ position, ...settings });
+    sim.update(FIXED_STEP_DT);
+    expect(sim.getControls()).toEqual({ ...createDefaultControls(), ...settings });
+    expect(sim.getPhysicsState().engineRunning).toBe(false);
+  });
+
+  it('samples controls once per physics tick using the latest state', () => {
+    const sim = new SimulationLoop(new IdleFlightDynamics());
+    const controls = createDefaultControls();
+    const samples: number[] = [];
+    const sample = (dt: number, state: Readonly<FlightState>) => {
+      expect(dt).toBe(FIXED_STEP_DT);
+      samples.push(state.throttle);
+      controls.throttle = state.throttle + 0.25;
+      return controls;
+    };
+
+    sim.update(FIXED_STEP_DT * 0.5, sample);
+    expect(samples).toHaveLength(0);
+    sim.update(FIXED_STEP_DT * 1.5, sample);
+    expect(samples).toEqual([0, 0.25]);
+    expect(sim.getPhysicsState().throttle).toBe(0.5);
+    controls.throttle = 1;
+    expect(sim.getControls().throttle).toBe(0.5);
   });
 
   it('caps sub-steps on huge frame stalls to prevent spiral-of-death', () => {

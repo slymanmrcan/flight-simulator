@@ -30,26 +30,36 @@ export class DebugOverlay {
   toggle(force?: boolean): void {
     this.visible = force ?? !this.visible;
     this.el.hidden = !this.visible;
+    this.frames = 0;
+    this.accum = 0;
   }
 
   setExtra(key: string, value: string): void {
     this.extra[key] = value;
   }
 
-  update(ctx: FrameContext): void {
-    this.accum += ctx.dt;
+  get recentFps() {
+    return Math.round(this.fps);
+  }
+
+  update(ctx: FrameContext, collectExtras: () => void): void {
+    this.accum += ctx.frameDt;
     this.frames++;
-    if (this.accum < 0.25) return;
+    // Keep only the frame counter alive for the pause menu on devices without F3.
+    if (this.accum < (this.visible ? 0.25 : 1)) return;
     this.fps = this.frames / this.accum;
     this.frameMs = (this.accum / this.frames) * 1000;
     this.accum = 0;
     this.frames = 0;
     if (!this.visible) return;
+    collectExtras();
 
     const info = this.renderer.info;
+    const canvas = this.renderer.domElement;
     const lines = [
       `FPS        ${this.fps.toFixed(0)}`,
       `Frame      ${this.frameMs.toFixed(2)} ms`,
+      `Buffer     ${canvas.width} × ${canvas.height}`,
       `Draw calls ${info.render.calls}`,
       `Triangles  ${info.render.triangles.toLocaleString('tr-TR')}`,
       `Geometries ${info.memory.geometries}`,

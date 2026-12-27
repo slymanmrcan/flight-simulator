@@ -17,7 +17,7 @@ Sonuçlar `TEST_REPORT.md`'ye yalnızca gerçekten çalıştırıldıktan sonra 
 | Determinizm | Aynı girdi dizisi → aynı durum |
 
 ## B. Tarayıcı testleri (Playwright, Chromium)
-Uygulama `window.__ALTITUDE_TEST__` gibi yalnızca dev/test build'de açık bir API sunar (durum okuma, girdi enjekte etme).
+Faz 1 kabul testi için `npm run test:e2e` komutunu çalıştır. Playwright, 5173 portundaki yerel Vite sunucusunu kullanır veya gerektiğinde başlatır. Chromium kurulumu gerekiyorsa `npx playwright install chromium` komutunu kullan. Test, yalnızca geliştirme sürümünde bulunan `window.__ALTITUDE__.sim` üzerinden durumu okur. Gaz, kalkış, iniş ve fren komutları gerçek klavye olaylarıyla verilir. Bu senaryo düz bir uçuşta aynı piste yeniden inişi kapsar. Tam meydan turu ve aşağıdaki ileri faz özellikleri ayrıca sınanacak.
 - Yükleme: konsol hatası yok, 404 asset yok
 - Ana menü butonları
 - Pistte / havada başlama
@@ -36,3 +36,46 @@ Her biri için kontrol: yüzen obje, arazi dikişi, doku tekrarı, uçak ölçe�
 
 ## D. Performans
 Bu Mac'te Low/Medium/High/Ultra için ortalama FPS ve frame time (F3 paneli + Playwright tracing). Ölçülmeyen donanım için iddia yok.
+
+
+## E. Faz 2 dünyası ve çizim yükü
+
+- `npm test` araziyi aynı ve farklı tohumlarla üretir. Kıyıyı, en yüksek noktayı, gölün nehir boyunca denize boşalmasını ve üç pistin iki yaklaşma yönünü denetler. Gerçek yükseklik verisinde üç pistten 55 kt’de kalkışla birer dakika uçulur.
+- Zemin sınamalarında iki üçgenin eğimi, su, bina, pist, apron ve yamaç çarpışmaları yer alır. Çizim sınamaları görünmeyen parçaların elenmesini, sabit kamerada GPU verisinin tekrar gönderilmemesini, tasarruf modunda parça ve ağaç sayısının azalmasını ve su yüzeyi ile fizik örneklerinin hizasını kontrol eder.
+- `npm run test:e2e` ana pistte kalkış, aynı piste iniş ve fren ile birlikte P menüsündeki üç meydanı, üç havada başlangıcı ve R ile dönüşü sınar. Görüntüler `screenshots/world-*.jpg` konumuna yazılır.
+- `npm run dev -- --host 127.0.0.1 --port 5173 --strictPort` açıkken ayrı bir terminalde `node scripts/terrain-bench.mjs` çalıştırılır. Bu ölçüm betiği geliştirme sürümünde uçağı doğrudan sabit koordinatlara yerleştirir. Kıyı rotasında önce arazi, sonra su, yerleşimler ve ağaçlar eklenir. Sonraki geçişler göl, dağ ve yoğun ormanı kapsar. Tasarruf modunda orman ve kıyı tekrarlanır.
+- Her konumda 1,25 saniye beklenir ve en az üç saniye boyunca çizilen kareler arası gerçek süreler kaydedilir. `p95ms` bu aralıkların yüzde 95’inin altında kaldığı değerdir. Çizim çağrısı, üçgen ve parça sayıları son kareye aittir. Fizik adımları ayrı sayılır. F3 paneli anlık ölçümleri ve yerden yüksekliği gösterir.
+- Geliştirme sunucusu, tarayıcı önbelleği ve diğer yükler sonuçları etkileyebilir. Üretim derlemesi ayrıca `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort` ve `node scripts/smoke.mjs http://127.0.0.1:4173/ screenshots/phase2-f3.png` ile kontrol edilir.
+
+## F. Faz 3 görüntü kalitesi ve performans
+
+- Her adım öncesinde ve sonrasında E bölümündeki `node scripts/terrain-bench.mjs` ölçümünü aynı çözünürlük ve cihazda çalıştır. Park ve tasarruf için 30, dengeli uçuş için 60 FPS sınırını dikkate al. Kıyı, göl, dağ ve yoğun ormanda FPS, p95 kare süresi, fizik hızı ve çizim çağrılarını karşılaştır. Kareleri sayarken her görüntü için bir kez çalışan `onPostRender` kullanılır. Three.js'in `info.render.frame` sayacı görüntü işleme geçişlerini de sayar.
+- Ayrı bir turda `node scripts/terrain-bench.mjs --gpu` ile her üçüncü karede `EXT_disjoint_timer_query_webgl2` üzerinden çizimi ölç. `gpuMedianMs` tamamlanan sorguların ortanca GPU süresini, `gpuSamples` örnek sayısını gösterir. Destek yoksa veya zamanlayıcı kesintiye uğrarsa süre boş kalır. Bu değer tarayıcının kare aralığından farklıdır.
+- F3'te `Color` satırını ve ölçüm tablosundaki `hdr` alanını kontrol et. HDR destekli dengeli modda sahne doğrusal renklerle çizilir ve ACES ile sRGB'ye aktarılır. Tasarruf modunda ve `EXT_color_buffer_float` yokken ACES doğrudan ekrana uygulanır. Uçak boyası, güneş, sisle birleşen ufuk ve pist ışıklarını iki modda da incele.
+- `npm run test:e2e` duraklatmada pencere boyutu değişimini, üç kez tasarrufa geçip geri dönünce GPU doku sayısını ve HDR uzantısı kapatılmış Chromium'da doğrudan çizimi denetler.
+- Duraklatmada günün saatini sürükle. Sabah, öğle, 18.58 gün batımı ve geceyi karşılaştır. Su, sis, pist ışıkları ve yerleşim pencereleri geçişe uymalı. Sabit, gerçek hız, 60× ve 600× seçeneklerinde değişen yalnızca günün saati olmalı. `npm run test:e2e` saat ayarının duraklatılan fiziği değiştirmediğini, sabit saati ve hızlandırmayı sınar.
+
+- 3.3 için ana meydanda gölgeyi sabah, öğle, akşam ve gece karşılaştır. Kule ve hangarların gölgeleri ışık yönünü izlemeli. Tekerleklerin altındaki yumuşak temas izi burun kalktıkça azalmalı, 5 m AGL'de tamamen sönmeli. Ormanda yakındaki ağaçların gölgeleri dengeli modda görünmeli. F3'te `Shadows` satırında dengeli modda 2 × 1280² ve 172 m, tasarrufta 2 × 768² ve 100 m bekleniyor.
+- `npm test` iki gölge kamerasının üç farklı konumda yakın ve uzak noktaları kapsamasını, eğim ve süspansiyona göre lastik boşluklarını, su ve irtifa sınırlarını denetler. `npm run test:e2e` üç mod değişimi boyunca tek atlasın boyutunu, doku sayısını ve üç pist ile üç hava başlangıcında temas gölgesinin görünürlüğünü kontrol eder.
+- 3.4 için kıyıda tarla izlerini ve kum geçişini, dağda dik kayaları ve kar sınırını incele. Aynı rotada tasarruf moduna geçip geri dön. Doku tekrarına, yamaçta uzamaya, uzakta titreşime ve parça sınırlarında dikişlere bak. `npm test` kaya, kum, kar ve tarla ağırlıklarının doğru kanallarda saklandığını sınar.
+
+## G. Mobil yatay uçuş ve çevrimdışı açılış
+
+- Vite geliştirme sunucusunda `node scripts/terrain-bench.mjs --mobile --gpu` ile Chromium'da 844 × 390, DPR 3 ve dokunmatik giriş kullan. İlk turda tasarruf açık olmalı. Menüden kapattıktan sonra dört rotayı dengeli modda ölç. Grafik işlemcisi test bilgisayarına aittir.
+- `npm run build` ile çevrimdışı dosya listesini üret. `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort` açıkken ikinci terminalde `node scripts/offline.mjs` çalıştır. Geliştirme sunucusu çevrimdışı önbellek kurmaz.
+- Betik ilk kurulumdan sonra sekmeyi kapatır. Bağlantı kapalıyken yeni sekmede tüm oyun isteklerinin servis çalışanından geldiğini, uçuş motorunu, araziyi, yatay ve dikey geçişi, duraklatmayı, FPS göstergesini, kıyı turunu, flapları ve dokunmatik kalkışı denetler. Görseller `screenshots/phone-*` altına yazılır.
+- Gerçek telefon kontrolü için üretim dosyalarını HTTPS sitesinin kökünde sun. Ana ekrana eklenen uygulamayı bağlantı varken aç. Duraklatma menüsünde “Çevrimdışı uçuş hazır” görünce tamamen kapat, uçak modunda tekrar aç. Yatay ekranı, çentik boşluklarını, iki parmakla eşzamanlı gaz ve uçuş kolunu ve uygulama değiştirince duraklamayı kontrol et. İki güç modunda da uzun uçuş sonrası “Son ölçüm” değerini ve ısınmayı kaydet. Site verileri temizlenirse çevrimiçi kurulum tekrarlanır.
+
+## H. Uçak seçimi ve performansı
+
+- Kıyı slalomunda düz uçuşun her halkayı geçmediğini, kaçırılan halkanın uçuşu kesmediğini ve ters yönde geçişin ikinci kez sayılmadığını kontrol et. `tests/slalom.test.ts` geçiş, yön ipucu, sonuç ve sıfırlamayı sınar. `tests/terrainWorld.test.ts` dört uçakla da yön ipuçlarını izleyerek sekiz halkanın geçilebildiğini doğrular.
+- Pistten hızlı başlatmayı ve duraklatma menüsünden farklı uçakla parkura girmeyi dene. Bitişte **Tekrar uç** seçeneğinin ilerlemeyi sıfırladığını doğrula. **R** ile piste, Şimşek X ile Kıyı turu’na dönünce halkalar kaldırılmalı ve akrobasi komutları yeniden çalışmalı.
+
+- `npm test` her uçakla üç pistten kalkışı ve bir dakika boyunca araziyi aşmayı sınar. Poyraz S, Toros ST ve Şimşek X için ana pistte göstergede önerilen hızda kalkış, tırmanış, iniş ve fren kontrol edilir. Aynı irtifa ve gaz ayarında seyir hızları da karşılaştırılır.
+- `npm run test:e2e` seçimden sonra “Devam et” ile eski uçağın korunmasını, uçak değişiminde sahnedeki tek oyuncu uçağını, üç çevrim boyunca geometri ve doku sayılarını, havada başlamayı ve son piste dönüşü sınar.
+- Vite açıkken `node scripts/terrain-bench.mjs --gpu --aircraft=poyraz` komutunu `toros`, `simsek` ve `c172` ile tekrarla. Dokunmatik emülasyon için `--mobile` ekle. Karşılaştırırken aynı anda başka GPU testi çalıştırma.
+- Üretimde `node scripts/offline.mjs` dört önizlemenin önbellekte olduğunu, bağlantı kapalıyken dokunmatik menüden Poyraz ile uçuşa başlanabildiğini, Şimşek ile uçuş kolunu sağa çekip tutunca tononun başladığını ve bırakınca uçağın toparladığını ve Toros ile pistten kalkılabildiğini denetler.
+- Şimşek X ile Kıyı turu’na başla. Yardımlı modda Boşluk, Q ve E ile manevra başlamadığını kontrol et. Kısa basış ile basılı tutmayı karşılaştır. ↓ ile takla, ← ve → ile iki yönde tono yap. Hareketi yarıda kesip uçağın toparladığını gör. Tono sırasında duraklatıp devam et ve komutun takılı kalmadığını doğrula. T ile Gerçekçi moda geçişi, R ile piste dönüşü sına.
+- `tests/controls.test.ts` ve `tests/chaseCamera.test.ts` giriş koşullarını, kalkışta basılı kalan oku, peş peşe tam dönüşleri, kısmi manevraları, ters uçuşu, yükü, kumandayı bırakınca toparlamayı, kameranın dikey geçişlerini ve sekiz saniyelik keskin dönüşü sınar.
+- Şimşek X toparlama testleri 640 m irtifada, 72 m/sn başlangıç hızı ve tam gazla başlar. Dört saniye sonra ayrı uçuşlarda ↓, ← veya → bir saniye tutulur. Bırakmayı izleyen beş saniyede ↓ için burun ufkun 2° altına inmemeli, yan oklar için yön sapması 15°’yi aşmamalı. Beşinci saniyede yatış 1°’den ve dikey hızın mutlak değeri 3 m/sn’den küçük olmalı.
+- `tests/controls.test.ts` içinde Poyraz S, 640 m irtifa, 51 m/sn başlangıç hızı ve %75 gazla 8 saniye düz uçar. 150 ms süreli ↑ ve ↓ girişleri ayrı ayrı denenir. Ardından bağımsız uçuşlarda 8 saniyelik sağ yatış, sağ yatışla birlikte çekiş ve dokunmatik kolla çapraz sol çekiş karşılaştırılır. Yön değişimi, yük, stall, kayma, kumandayı bırakınca tırmanış ve kanatların düzlenmesi ölçülür. Düşük hız, yere yakın uçuş ve tam flapta ek yatışın azalması da sınanır.

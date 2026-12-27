@@ -1,16 +1,16 @@
 <?xml version="1.0"?>
 <!--
-  ALTITUDE Clean-Room Aircraft FDM Definition: skyhawk172
+  ALTITUDE clean-room single-engine template based on skyhawk172. Parameters in c172Model.ts.
   License: 100% original work authored from scratch for ALTITUDE using open aerospace
   textbooks (Abbott & Doenhoff NACA 2412 airfoil data, Roskam "Airplane Flight Dynamics"
   single-engine high-wing GA stability/control derivatives, and public type-certificate geometry).
   No GPL/FlightGear/JSBSim aircraft repository XML files were copied or derived from.
 -->
-<fdm_config name="skyhawk172" version="2.0" release="PRODUCTION">
+<fdm_config name="{{modelName}}" version="2.0" release="PRODUCTION">
   <metrics>
-    <wingarea unit="FT2">174.0</wingarea>
-    <wingspan unit="FT">36.0</wingspan>
-    <chord unit="FT">4.90</chord>
+    <wingarea unit="FT2">{{areaFt2}}</wingarea>
+    <wingspan unit="FT">{{spanFt}}</wingspan>
+    <chord unit="FT">{{chordFt}}</chord>
     <htailarea unit="FT2">21.9</htailarea>
     <htailarm unit="FT">15.7</htailarm>
     <vtailarea unit="FT2">16.5</vtailarea>
@@ -33,11 +33,11 @@
   </metrics>
 
   <mass_balance>
-    <ixx unit="SLUG*FT2">948.0</ixx>
-    <iyy unit="SLUG*FT2">1346.0</iyy>
-    <izz unit="SLUG*FT2">1967.0</izz>
+    <ixx unit="SLUG*FT2">{{ixx}}</ixx>
+    <iyy unit="SLUG*FT2">{{iyy}}</iyy>
+    <izz unit="SLUG*FT2">{{izz}}</izz>
     <ixz unit="SLUG*FT2">0.0</ixz>
-    <emptywt unit="LBS">1660.0</emptywt>
+    <emptywt unit="LBS">{{emptyLbs}}</emptywt>
     <location name="CG" unit="IN">
       <x>41.5</x>
       <y>0.0</y>
@@ -116,8 +116,8 @@
     <contact type="STRUCTURE" name="LEFT_WINGTIP">
       <location unit="IN">
         <x>43.0</x>
-        <y>-216.0</y>
-        <z>59.0</z>
+        <y>-{{tipIn}}</y>
+        <z>{{tipHeightIn}}</z>
       </location>
       <static_friction>0.60</static_friction>
       <dynamic_friction>0.45</dynamic_friction>
@@ -127,8 +127,8 @@
     <contact type="STRUCTURE" name="RIGHT_WINGTIP">
       <location unit="IN">
         <x>43.0</x>
-        <y>216.0</y>
-        <z>59.0</z>
+        <y>{{tipIn}}</y>
+        <z>{{tipHeightIn}}</z>
       </location>
       <static_friction>0.60</static_friction>
       <dynamic_friction>0.45</dynamic_friction>
@@ -159,7 +159,7 @@
       <location unit="IN">
         <x>43.0</x>
         <y>-52.0</y>
-        <z>58.0</z>
+        <z>{{tankHeightIn}}</z>
       </location>
       <capacity unit="LBS">159.0</capacity>
       <contents unit="LBS">125.0</contents>
@@ -168,7 +168,7 @@
       <location unit="IN">
         <x>43.0</x>
         <y>52.0</y>
-        <z>58.0</z>
+        <z>{{tankHeightIn}}</z>
       </location>
       <capacity unit="LBS">159.0</capacity>
       <contents unit="LBS">125.0</contents>
@@ -454,6 +454,7 @@
     <axis name="DRAG">
       <function name="aero/force/Drag_profile">
         <product>
+          <value>{{dragScale}}</value>
           <property>aero/qbar-psf</property>
           <property>metrics/Sw-sqft</property>
           <table>
@@ -591,7 +592,7 @@
           <property>metrics/Sw-sqft</property>
           <property>metrics/bw-ft</property>
           <property>fcs/left-aileron-pos-rad</property>
-          <value>0.165</value>
+          <value>{{aileronPower}}</value>
         </product>
       </function>
       <function name="aero/moment/Roll_rudder">

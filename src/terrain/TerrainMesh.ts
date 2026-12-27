@@ -1,0 +1,243 @@
+import {
+  Box3,
+  DataTexture,
+  DynamicDrawUsage,
+  FloatType,
+  Frustum,
+  InstancedMesh,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  Matrix4,
+  MeshStandardMaterial,
+  PlaneGeometry,
+  RedFormat,
+  Vector3,
+  type PerspectiveCamera,
+  type Texture,
+} from 'three';
+import { FIELDS_M } from '@/environment/FlightGround';
+import { GRID, HALF, STEP, STRIDE, type BakedTerrain } from '@/terrain/terrainData';
+
+const CELLS = 16;
+const MAX_DISTANCE = 16000;
+interface Tile {
+  bounds: Box3;
+  size: number;
+  matrix: Matrix4;
+  children: Tile[];
+}
+
+// Read each patch once at load time. The bounds of a parent enclose all its
+// children, including the finer detail that disappears at long range.
+function buildTree(heights: Float32Array, ix: number, iz: number, cells: number): Tile {
+  const x = ix * STEP - HALF;
+  const z = iz * STEP - HALF;
+  const size = cells * STEP;
+  const children: Tile[] = [];
+  let high = -Infinity;
+  if (cells === CELLS) {
+    for (let j = iz; j <= iz + cells; j++) {
+      const row = j * STRIDE;
+      for (let i = ix; i <= ix + cells; i++) high = Math.max(high, heights[row + i]);
+    }
+  } else {
+    const half = cells / 2;
+    for (let q = 0; q < 4; q++) {
+      const child = buildTree(heights, ix + (q % 2) * half, iz + (q >> 1) * half, half);
+      high = Math.max(high, child.bounds.max.y);
+      if (child.bounds.max.y >= 0) children.push(child);
+    }
+  }
+  return {
+    bounds: new Box3(new Vector3(x, 0, z), new Vector3(x + size, high, z + size)),
+    matrix: new Matrix4().makeScale(size, size, size).setPosition(x, 0, z),
+    size,
+    children,
+  };
+}
+
+export function createTerrainMesh(data: BakedTerrain, fields: Texture, detail: Texture) {
+  const heights = new DataTexture(data.heights, STRIDE, STRIDE, RedFormat, FloatType);
+  heights.needsUpdate = true;
+  const paint = new DataTexture(data.colors, STRIDE, STRIDE);
+  paint.generateMipmaps = true;
+  paint.minFilter = LinearMipmapLinearFilter;
+  paint.magFilter = LinearFilter;
+  paint.needsUpdate = true;
+  const split = { value: 2.7 };
+  const triplanar = { value: true };
+  const material = new MeshStandardMaterial({ polygonOffset: true, polygonOffsetUnits: 4 });
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, {
+      heights: { value: heights },
+      paint: { value: paint },
+      fields: { value: fields },
+      detail: { value: detail },
+      triplanar,
+      split,
+    });
+    // A single unit grid covers all LODs. At the split radius, collapse odd
+    // vertices onto the matching edge or diagonal of their parent triangle.
+    // The sqrt(2) margin keeps the coarser neighbour unmorphed along that edge.
+    shader.vertexShader =
+      `
+      uniform highp sampler2D heights;
+      uniform float split;
+      varying vec2 groundXZ;
+      varying float elevation;
+      float altitude(ivec2 p) {
+        return texelFetch(heights,clamp(p,ivec2(0),ivec2(${GRID})),0).r;
+      }
+    ` +
+      shader.vertexShader
+        .replace(
+          '#include <beginnormal_vertex>',
+          `
+      groundXZ = (instanceMatrix * vec4(position,1.)).xz;
+      float size = instanceMatrix[0][0];
+      ivec2 p = ivec2(round((groundXZ+${HALF}.0)/${STEP}.0));
+      float y = altitude(p);
+      float d = distance(groundXZ,cameraPosition.xz) / size;
+      float morph = smoothstep(split + 1.42, split*2., d);
+      if(morph>0.) {
+        ivec2 odd = ivec2(round(position.xz*${CELLS}.0)) & ivec2(1);
+        ivec2 delta = ivec2(odd.x,-odd.y)*int(round(size/${STEP * CELLS}.0));
+        y = mix(y,0.5*(altitude(p+delta)+altitude(p-delta)),morph);
+      }
+      elevation = y;
+      vec3 objectNormal = normalize(vec3(
+        altitude(p-ivec2(1,0))-altitude(p+ivec2(1,0)), ${2 * STEP}.0,
+        altitude(p-ivec2(0,1))-altitude(p+ivec2(0,1))));
+    `,
+        )
+        .replace(
+          '#include <begin_vertex>',
+          'vec3 transformed = vec3(position.x,y/size,position.z);',
+        );
+    shader.fragmentShader =
+      `
+      uniform sampler2D paint;
+      uniform sampler2D fields;
+      uniform sampler2D detail;
+      uniform bool triplanar;
+      varying vec2 groundXZ;
+      varying float elevation;
+    ` +
+      shader.fragmentShader
+        .replace(
+          '#include <map_fragment>',
+          `
+      vec2 uvTerrain = (groundXZ + ${HALF + STEP / 2}.0) / ${STRIDE * STEP}.0;
+      vec4 biome = texture2D(paint,uvTerrain);
+      vec3 n = transformDirectionByInverseViewMatrix(vNormal, viewMatrix);
+      // Different scales and bearings break up repetition across neighbouring tiles.
+      mat2 rotateUV = mat2(.8,.6,-.6,.8);
+      vec4 broad = texture2D(detail,rotateUV*groundXZ/2137.);
+      vec4 fine = texture2D(detail,(groundXZ+elevation*vec2(.31,-.68))/73.);
+      vec3 p = vec3(groundXZ.x,elevation,groundXZ.y)/530.;
+      p += (broad.g-.5)*vec3(.075,.042,-.06);
+      vec4 top = texture2D(detail,p.xz);
+      float relief = top.g;
+      vec3 gradient = vec3(top.b-.5,0.,top.a-.5);
+      // Project onto the sides of nearby cliffs. Explicit gradients preserve mip
+      // selection across the branch. Fade to the top projection before skipping it.
+      vec3 dx = dFdx(p), dy = dFdy(p);
+      float side = (1.-smoothstep(.84,.98,n.y))*(1.-smoothstep(3200.,6000.,vViewPosition.z));
+      if (triplanar && side > 0.) {
+        vec4 east = textureGrad(detail,p.zy,dx.zy,dy.zy);
+        vec4 north = textureGrad(detail,p.xy,dx.xy,dy.xy);
+        vec3 w = mix(vec3(0.,1.,0.),n*n,side);
+        relief = dot(w,vec3(east.g,top.g,north.g));
+        gradient = gradient*w.y + vec3(0.,east.a-.5,east.b-.5)*w.x
+          + vec3(north.b-.5,north.a-.5,0.)*w.z;
+      }
+
+      float variation = (broad.g-.5)*.55 + (relief-.5)*.9 + (fine.g-.5)*.36;
+      float rock = smoothstep(.12,.83,biome.r+variation*.66);
+      float cover = biome.b*2.-1.;
+      float sand = smoothstep(.03,.95,-cover);
+      float snow = smoothstep(.08,.85,cover*(1.-variation*1.35)-(1.-n.y)*.44);
+      vec3 soil = mix(vec3(.043,.078,.029),vec3(.107,.125,.049),smoothstep(.28,.72,broad.g));
+      vec3 stone = mix(vec3(.114,.106,.092),vec3(.34,.313,.265),smoothstep(.18,.81,relief));
+      vec3 land = mix(soil,stone,rock)*biome.g*2.;
+      land = mix(land,vec3(.58,.47,.29),sand);
+      land = mix(land,vec3(.79,.85,.93),snow);
+
+      vec2 strip = groundXZ-vec2(0.,-750.);
+      vec2 fieldUV = strip*vec2(1.,-1.)/${FIELDS_M}.0+.5;
+      vec2 fx = dFdx(fieldUV), fy = dFdy(fieldUV);
+      if (biome.a > 0.) {
+        vec3 crop = textureGrad(fields,fieldUV,fx,fy).rgb;
+        float border = max(abs(strip.x)-96.,abs(strip.y)-822.);
+        crop = mix(vec3(.13,.177,.052),crop,smoothstep(0.,18.,border));
+        land = mix(land,crop,biome.a);
+      }
+      float exposed = rock*(1.-snow);
+      diffuseColor.rgb = land*(1.+variation*mix(.48,.82,exposed)+(fine.r-.5)*.35);
+    `,
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          'float roughnessFactor = .95 - exposed*.24 - sand*.12 - snow*.32;',
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `
+      gradient *= .39 + 1.25*exposed;
+      gradient.xz += (fine.ba-.5)*.4 + (broad.ba-.5)*rotateUV*.46;
+      gradient -= n*dot(n,gradient);
+      normal = normalize(normal + mat3(viewMatrix)*gradient);
+    `,
+        );
+  };
+  const grid = new PlaneGeometry(1, 1, CELLS, CELLS).rotateX(-Math.PI / 2).translate(0.5, 0, 0.5);
+  const mesh = new InstancedMesh(grid, material, (GRID / CELLS) ** 2);
+  mesh.name = 'Terrain';
+  mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+  mesh.frustumCulled = false;
+  mesh.receiveShadow = true;
+  mesh.renderOrder = 3;
+  const root = buildTree(data.heights, 0, 0, GRID);
+  const frustum = new Frustum();
+  const projection = new Matrix4();
+  const eye = new Vector3();
+  const previous: Tile[] = [];
+  let changed = false;
+  function visit(tile: Tile) {
+    const box = tile.bounds;
+    if (!frustum.intersectsBox(box)) return;
+    const dx = Math.max(0, box.min.x - eye.x, eye.x - box.max.x);
+    const dz = Math.max(0, box.min.z - eye.z, eye.z - box.max.z);
+    const dist2 = dx * dx + dz * dz;
+    if (dist2 > MAX_DISTANCE * MAX_DISTANCE) return;
+    if (tile.children.length && dist2 < (tile.size * split.value) ** 2) {
+      for (const child of tile.children) visit(child);
+    } else {
+      const i = mesh.count++;
+      if (previous[i] !== tile) {
+        previous[i] = tile;
+        mesh.setMatrixAt(i, tile.matrix);
+        changed = true;
+      }
+    }
+  }
+  return {
+    mesh,
+    update(camera: PerspectiveCamera, eco: boolean) {
+      camera.updateMatrixWorld();
+      projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      frustum.setFromProjectionMatrix(projection);
+      eye.copy(camera.position);
+      split.value = eco ? 2.05 : 2.7;
+      triplanar.value = !eco;
+      mesh.count = 0;
+      changed = false;
+      visit(root);
+      if (changed) {
+        mesh.instanceMatrix.clearUpdateRanges();
+        mesh.instanceMatrix.addUpdateRange(0, mesh.count * 16);
+        mesh.instanceMatrix.needsUpdate = true;
+      }
+    },
+  };
+}

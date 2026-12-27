@@ -1,0 +1,183 @@
+// Repeat the same short flight at each detail level. Requires the Vite development server.
+import { chromium } from '@playwright/test';
+import config from '../playwright.config.mjs';
+
+const browser = await chromium.launch(config.use.launchOptions);
+try {
+  const args = process.argv.slice(2);
+  const mobile = args.includes('--mobile');
+  const aircraft = args.find((arg) => arg.startsWith('--aircraft='))?.split('=')[1];
+  if (aircraft && !['c172', 'poyraz', 'toros', 'simsek'].includes(aircraft))
+    throw new Error('Unknown aircraft');
+  const page = await browser.newPage({
+    viewport: mobile ? { width: 844, height: 390 } : { width: 1440, height: 900 },
+    deviceScaleFactor: mobile ? 3 : 2,
+    isMobile: mobile,
+    hasTouch: mobile,
+  });
+  page.on('pageerror', (e) => {
+    console.error(e);
+    process.exitCode = 1;
+  });
+  page.on('console', (m) => {
+    if (m.type() === 'error') {
+      console.error(m.text());
+      process.exitCode = 1;
+    }
+  });
+  await page.goto(args.find((arg) => !arg.startsWith('--')) || config.use.baseURL);
+  await page.waitForFunction(() => window.__ALTITUDE__?.sim.activeFdm.name === 'jsbsim-wasm');
+  if (aircraft) {
+    await page.keyboard.press('p');
+    await page.locator('[data-aircraft=' + aircraft + ']').click();
+    await page.locator('[data-action=main]').click();
+    await page.getByRole('dialog').waitFor({ state: 'hidden' });
+    console.log('Aircraft', aircraft, await page.locator('#registration').textContent());
+  }
+  const details = await page.evaluate(() => {
+    const { engine, world } = window.__ALTITUDE__;
+    const gl = engine.renderer.getContext();
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    return {
+      gpu: ext && gl.getParameter(ext.UNMASKED_RENDERER_WEBGL),
+      readyMs: Math.round(performance.now()),
+      stagesMs: world?.timings,
+    };
+  });
+  console.log(details);
+  const rows = [];
+  async function measure(name, position, heading = 0, layers = 3) {
+    if (position) {
+      await page.evaluate(
+        ({ position, heading, layers }) => {
+          const { sim, world } = window.__ALTITUDE__;
+          if (world) {
+            world.water.visible = layers >= 1;
+            world.settlements.visible = layers >= 2;
+            world.forests.visible = layers >= 3;
+          }
+          sim.reset({
+            position,
+            heading,
+            airspeed: 48,
+            engineRunning: true,
+            throttle: 0,
+            onGround: false,
+          });
+        },
+        { position, heading, layers },
+      );
+    }
+    await page.waitForTimeout(1250);
+    const row = await page.evaluate(
+      (profileGpu) =>
+        new Promise((resolve, reject) => {
+          const timeout = setTimeout(
+            () => reject(new Error('No frames. Check pause or crash state.')),
+            8000,
+          );
+          const { engine, sim, world } = window.__ALTITUDE__;
+          const gl = engine.renderer.getContext();
+          const timer = profileGpu && gl.getExtension('EXT_disjoint_timer_query_webgl2');
+          const queries = [];
+          const gaps = [];
+          const start = performance.now();
+          const ticks = sim.stats.stepsTotal;
+          let last = start,
+            done = false;
+          // Sample the full render (including postprocessing) every third frame.
+          // Defer readback so waiting for the GPU cannot inflate the measured gaps.
+          if (timer) {
+            gl.getParameter(timer.GPU_DISJOINT_EXT);
+            engine.onUpdate(() => {
+              if (done || gaps.length % 3) return;
+              const query = gl.createQuery();
+              gl.beginQuery(timer.TIME_ELAPSED_EXT, query);
+              queries.push(query);
+            });
+          }
+          engine.onPostRender(() => {
+            if (done) return;
+            if (timer && gaps.length % 3 === 0) gl.endQuery(timer.TIME_ELAPSED_EXT);
+            const now = performance.now();
+            gaps.push(now - last);
+            last = now;
+            if (now - start < 3000) return;
+            done = true;
+            clearTimeout(timeout);
+            gaps.sort((a, b) => a - b);
+            const { calls, triangles } = engine.renderer.info.render;
+            const gpu = [];
+            if (timer && !gl.getParameter(timer.GPU_DISJOINT_EXT)) {
+              for (const query of queries) {
+                if (gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) {
+                  gpu.push(gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6);
+                }
+              }
+              gpu.sort((a, b) => a - b);
+            }
+            for (const query of queries) gl.deleteQuery(query);
+            resolve({
+              fps: +((gaps.length * 1000) / (now - start)).toFixed(1),
+              p95ms: +gaps[Math.floor(gaps.length * 0.95)].toFixed(1),
+              ...(profileGpu && {
+                gpuMedianMs: gpu.length ? +gpu[Math.floor(gpu.length / 2)].toFixed(2) : null,
+                gpuSamples: gpu.length,
+              }),
+              hdr: engine.hdrActive,
+              buffer: gl.drawingBufferWidth + '×' + gl.drawingBufferHeight,
+              physicsHz: Math.round(((sim.stats.stepsTotal - ticks) * 1000) / (now - start)),
+              calls,
+              triangles,
+              tiles: world?.terrain.count,
+              crash: sim.getPhysicsState().crashed,
+            });
+          });
+        }),
+      args.includes('--gpu'),
+    );
+    rows.push({ name, ...row });
+    if (row.crash) throw new Error('Crash during ' + name);
+    if (layers === 3)
+      await page.screenshot({
+        path:
+          'screenshots/' +
+          (aircraft ? 'aircraft/' + aircraft + '-' : '') +
+          (mobile ? 'mobile-' : '') +
+          'bench-' +
+          name +
+          '.jpg',
+        type: 'jpeg',
+        quality: 91,
+        scale: 'css',
+      });
+  }
+  await measure('park');
+  const coast = { x: -1300, y: 640, z: 1200 };
+  const forest = { x: 10200, y: 690, z: -3600 };
+  if (mobile) {
+    await measure('eco', coast, 0.53);
+    await measure('eco-forest', forest);
+    await page.keyboard.press('p');
+    await page.getByRole('switch').tap();
+    await page.keyboard.press('p');
+  } else if (details.stagesMs) {
+    await measure('terrain', coast, 0.53, 0);
+    await measure('+water', coast, 0.53, 1);
+    await measure('+towns', coast, 0.53, 2);
+  }
+  await measure('coast', coast, 0.53);
+  await measure('lake', { x: 6200, y: 1100, z: 5600 }, 0.65);
+  await measure('ridge', { x: 2500, y: 1750, z: -3800 }, 0.29);
+  await measure('forest', forest);
+  if (!mobile) {
+    await page.keyboard.press('p');
+    await page.getByRole('switch').click();
+    await page.keyboard.press('p');
+    await measure('eco-forest', forest);
+    await measure('eco', coast, 0.53);
+  }
+  console.table(rows);
+} finally {
+  await browser.close();
+}

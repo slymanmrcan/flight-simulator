@@ -9,7 +9,7 @@ const UP_NORMAL: Readonly<Vec3> = { x: 0, y: 1, z: 0 };
  *
  * Ensures rendering, wheel rolling resistance, braking traction and crash checks
  * consult the exact same runway bounds (`asphalt` on pavement, `dirt` on shoulders/overruns,
- * `grass` on surrounding airfield ground) until Phase 2 heightmap terrain attaches.
+ * `grass` on surrounding airfield ground). TerrainEnvironment reuses these runway bounds.
  */
 export class FlatRunwayEnvironment implements EnvironmentQuery {
   private readonly runways: readonly RunwayDefinition[];

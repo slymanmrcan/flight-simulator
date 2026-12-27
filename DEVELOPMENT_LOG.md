@@ -125,3 +125,354 @@ Her oturum sonunda: ne yapıldı, ne doğrulandı (gerçek komut/çıktı), sır
 - Tarayıcı duman testi (`node scripts/smoke.mjs`, Chromium + ANGLE Metal / Apple M4): konsol hatası yok, 404 yok, 60 FPS, 4 draw call, 18 üçgen, `Ground: asphalt · WOW 1 · Gear 0.20/0.27/0.26 · Steer 0.0°`. Ekran görüntüsü: `screenshots/step-1.5.png` ✅
 
 **Sıradaki** — 1.6 Geçici uçak modeli (prosedürel C172 veya indirilen GLB) + kontrol yüzeyi bağlama.
+
+---
+
+## 2026-12-27 — Faz 1, adımlar 1.6–1.10
+
+- **1.6** — `C172Visual.ts` içinde TC-ALT dış modeli, gövde kesitleri ve kanat profillerinden üretildi. Flaplar, aileronlar, dümenler, pervane, burun tekerleği ve süspansiyon fizik verisine bağlı. Düşük güneş, gölge, pist kenar ışıkları ve tarla dokusu yer hızını ve yüksekliği okumaya yardımcı oluyor.
+- **1.7** — `FlightControls.ts` her 120 Hz fizik adımının başında klavye komutlarını yumuşatır. Yardımlı mod yerde başı korur, havada yatışı, dümeni ve trimi dengeler, düşük güçte yere yakın alçalmayı yumuşatır. Gerçekçi modda pilot doğrudan kumanda eder. JSBSim konum ve hızın tek kaynağıdır. R ile sıfırlama önceki kumandaları temizler. İki kanadın yer teması da JSBSim'in `contact/unit[4]/WOW` ve `contact/unit[5]/WOW` alanlarından okunur.
+- **1.8** — `ChaseCamera.ts` gaz verildiğinde uçağın arkasına geçer. Yay tabanlı yön, yükseklik açısı ve mesafe takibi, fareyle çevirme, tekerlekle yakınlaştırma, C ile ortalama ve yakın takip eklendi.
+- **1.9** — Türkçe HUD hava hızı, irtifa, dikey hız, baş, gaz, motor devri, flap ve yakıtı gösterir. H yardım, T uçuş modu, P duraklatma, R piste dönüş, U gösterge gizleme, F3 teknik bilgiler. Yardımlı ilk kalkış için W ile tam gaz verilir, 55 kt'de ↓ yaklaşık üç saniye basılı tutulur. S gazı azaltır, B frenler.
+- **1.10** — `npm run test:e2e` yerel Playwright testlerini başlatır. Testler geliştirme sürümündeki telemetriyi yalnızca okur ve uçağı tarayıcıdan klavye ile yönetir. Ekran görüntüleri `screenshots/step-1.10.png` ve `screenshots/step-1.10-flight.png` (Git dışında).
+
+**Doğrulama**
+
+- `npm run typecheck`, `npm run lint`, `npm test` (7 dosya, 37/37), `npm run build` ve değişen kodun biçim kontrolü geçti.
+- Playwright Chromium 2/2 geçti. Son koşuda 55 kt pist eşiğinden 326 m ileride görüldü. 56 ft irtifada 65 kt ölçüldü. Gaz kesildikten sonra 1021 m'de normal temas ve frenle yaklaşık 1150 m'de duruş kaydedildi. İkinci senaryo kamera, flap, duraklatma, tam gazdan sıfırlama ve HUD görünürlüğünü sınadı.
+- Derlenmiş sürümde `node scripts/smoke.mjs http://127.0.0.1:4173/ screenshots/phase1-f3.png` ile Chromium, Apple M4, 1600×900 pist görünümünde F3 anlık 60 FPS, 90 çizim çağrısı, 61.076 üçgen, JSBSim 120 Hz gösterdi. Konsol veya ağ hatası görülmedi. Vite'ın WASM paketi için verdiği `node:module` uyarısı bu denemede yüklemeyi engellemedi.
+
+**Kapsam** — Tarayıcı uçuşu aynı pist üzerinde düz kalkış ve iniştir. Tam meydan turu sınanmadı. Yer düz, tarla deseni 8 km'de bir tekrarlanıyor. Ufuktaki dağlar gökyüzü efektidir. Üç boyutlu arazi, kokpit ve ses sonraki fazlarda. Sırada 2.1 var.
+
+## 2026-12-27 — Faz 1 sonrası tarayıcı yükü
+
+- Varsayılan dengeli mod uçuşta 60 FPS, hareketsiz parkta 30 FPS hedefliyor. P menüsündeki isteğe bağlı tasarruf modu görüntüyü 30 FPS ve 1.024.000 piksel ile sınırlar. Sayfa yeniden açıldığında dengeli mod seçilir. Arayüz her iki modda da ekran çözünürlüğünde kalır.
+- Duraklatma, yardım, kaza veya gizli sekmede sürekli çizim kesilir. Duraklatılmışken boyut veya mod değişikliğinde görüntü bir kez yenilenir. Görünür sekmeye geçince havadaki uçak pilot devam edene dek bekler.
+- Göstergeler en fazla saniyede 30 kez güncellenir. Gizli HUD ve F3 için gereksiz DOM güncellemeleri ve metin hesapları atlanır. F3 çizim tamponu boyutunu ve sınırlanmamış kare süresini gösterir.
+- Pist ve çevresi önden arkaya çizilir. Küçük ışıkların, kabin koltuklarının ve hızlı dönen pervanenin katı gölgeleri kaldırıldı. Gökyüzünde yalnızca silüetlerin görünebildiği açılarda dağ hesabı yapılır.
+
+**Karşılaştırma** — Apple M4 üzerinde Playwright Chromium, 1440×900 CSS piksel, 2× piksel yoğunluğu, aynı klavye komutları. Park 4 sn, duraklatma 2,5 sn, kalkış sonrası sağa yatış 6,5 sn örneklendi.
+
+| Ölçüm | Önce | Dengeli | Tasarruf |
+|---|---:|---:|---:|
+| Uçuşta WebGL boyutu | 2880×1800 | 1920×1200 | 1280×800 |
+| Sağa yatışta kare/sn | 60 | 60 | 30 |
+| Sağa yatışta fizik adımı/sn | 120 | 120 | 120 |
+| Sağa yatışta çizim çağrısı/kare | 90 | 77 | 77 |
+| Sağa yatışta tarayıcı ana iş parçacığı görev süresi (ms/sn) | 139,9 | 147,9 | 111,0 |
+| Sağa yatışta HUD değişikliği/sn | 342 | 101 | 103 |
+
+Parkta dengeli modda ana iş parçacığı görev süresi 157,1 → 84,4 ms/sn, duraklatmada 99,1 → 0,7 ms/sn ölçüldü. Duraklatmada 60 → 0 kare/sn. Tekil ölçümler sırasında dengeli modda aktif dönüşün ana iş parçacığı süresi düşmedi. Piksel ve çizim çağrısı sayıları doğrudan güç tüketimi ölçümü değildir. Farklı cihazlarda ve uzun uçuşta testler Faz 5'te kalıyor.
+
+**Doğrulama** — Tip kontrolü, lint, üretim derlemesi, değişen dosyaların biçim kontrolü, 37 birim/entegrasyon testi ve 3 Playwright senaryosu geçti. Son uçuşta temas pistin 1021. metresinde, duruş 1150. metresinde gerçekleşti. Geçici test kopyasında 30/60/90/120/144/165/240 Hz zaman damgalarıyla iki modda da 120 Hz sabit adım kontrol edildi. Yapay sekme görünürlüğü değişiminde parkta otomatik devam, gaz açıkken duraklatılmış kalma ve P ile devam doğrulandı.
+
+## 2026-12-27 — Faz 2, kıyı dünyası
+
+- **2.1–2.2** — 172 tohumlu 40,96 × 40,96 km sahada 1025 × 1025 yükseklik noktası bulunuyor. Çok ölçekli sırtlar ve kıyı maskesi, damlacık erozyonu, nehir, göl, pistlerin tesviyesi ve biyomlar worker içinde bir kez üretiliyor. Dizi tamponları ana iş parçacığına devredildikten sonra worker kapanıyor. Uçuş motoru bu sırada paralel yükleniyor.
+- **2.3** — Tek bir 16 × 16 hücreli ağ farklı ölçeklerde çiziliyor. Dörtlü ağaçtan yalnız görüş alanındaki kara parçaları seçiliyor. Ayrıntı geçişinde ara noktalar üst düzeyin kenar ve köşegenlerine kayıyor. Sabit parçalarda GPU matris yüklemesi tekrarlanmıyor.
+- **2.4–2.5** — Fizik ve kamera, yakındaki görünür ağla aynı 40 m hücreler ve aynı üçgen köşegeni üzerinden yükseklik okuyor. JSBSim çarpışma değerlendirmesi eğim normalini hesaba katıyor. Binalar 128 m’lik bloklara ayrılmış yaklaşık dairesel engeller. Ana meydan 8 m, Ada 26 m, Yayla 630 m yüksekte. Pistler sırasıyla 1500, 900 ve 650 m. P menüsünde meydanların yanında Kıyı turu, Göl vadisi ve Zirveler havada başlangıçları bulunuyor. R son seçilen piste döndürüyor.
+- **2.6–2.9** — Orman, tarla, kum, kaya ve kar katmanları ile arazi gölgeleri önceden hesaplanıyor. Ağaçlar 81 tekrar kullanılabilir bölgede, yakında çapraz yüzeyler ve uzakta kameraya bakan tek yüzeyle çiziliyor. Beş köy, bir kıyı kasabası, yollar, deniz feneri, çan kulesi ve meydan yapıları var. Göl 115 m yüksekte ve nehirle denize bağlanıyor. Aynı su seviyesindeki kesitleri birleştirmek kıyı ölçümünde suyun katkısını 14.134 üçgenden 2.834’e indirdi.
+
+**Ölçüm** — `node scripts/terrain-bench.mjs`, Apple M4, Playwright Chromium ve ANGLE Metal, 1440 × 900 CSS piksel, 2× piksel yoğunluğu. Üçer saniyelik örnekler alındı. Dengeli modda çizim tamponu 1920 × 1200, tasarrufta 1280 × 800. Önceki düz sahne kıyı koordinatlarında 60,1 FPS ve 17,6 ms p95, gölde 59,9 ve 17,9 ms, dağda 60,2 ve 17,8 ms verdi.
+
+| Son sürüm | FPS | p95 (ms) | Çizim çağrısı | Üçgen | Parça |
+|---|---:|---:|---:|---:|---:|
+| Ana pistte bekleme | 30,3 | 34,2 | 105 | 119.316 | 79 |
+| Kıyı, temel arazi | 60,0 | 17,7 | 77 | 87.136 | 72 |
+| Su eklendi | 59,8 | 18,0 | 79 | 89.970 | 72 |
+| Yapılar ve yollar eklendi | 60,1 | 17,8 | 84 | 110.768 | 72 |
+| Kıyı, ormanlarla birlikte | 60,1 | 17,7 | 98 | 112.352 | 72 |
+| Göl | 60,2 | 17,7 | 101 | 125.088 | 80 |
+| Dağ | 60,1 | 17,7 | 94 | 128.062 | 77 |
+| Yoğun orman, alçak uçuş | 59,9 | 18,0 | 104 | 260.014 | 76 |
+| Yoğun orman, tasarruf | 30,3 | 34,5 | 96 | 163.702 | 61 |
+| Kıyı, tasarruf | 30,2 | 34,5 | 90 | 100.780 | 52 |
+
+Fizik her iki ayarda 120 Hz sabit adımla çalıştı. Kısa örneklerde zaman aralığının kare sınırlarına denk gelmesi nedeniyle sayaç 120–121 adım/sn gösterdi. Hazır olma süresi bu çalıştırmada 443 ms idi. Worker ölçümünde yükseklik üretimi 90,2 ms, erozyon 13,6 ms, su 1,9 ms, tesviye 4,6 ms, biyomlar 38,3 ms sürdü. Ana iş parçacığında doku ve arazi kurulumu 33,4 ms, su 5,6 ms, yerleşimler 12,8 ms, ormanlar 21,9 ms, pist çizgileri 5,3 ms sürdü. Bu veriler tek cihazdaki kısa geçişleri kapsıyor. Güç tüketimi ve diğer donanımlar ölçülmedi.
+
+**Doğrulama** — Tip kontrolü, lint, biçim kontrolü, 56 Vitest testi, dört Playwright senaryosu ve üretim derlemesi geçti. İlk Playwright turunda uçuş tamamlandı, iki geliştirme modülü isteği başarısız raporlandı. Üç bağımsız yüklemede dosyalar 200 döndü ve aynı testler değiştirilmeden tekrar geçti. Üretim sürümünde Vite’ın JSBSim için verdiği `node:module` uyarısına rağmen F3 ile uçuş motoru doğrulandı, konsol ve ağ hatası görülmedi.
+
+Simülasyon testinde ana, ada ve yayla pistlerinde uçak sırasıyla 423, 424 ve 461. metre civarında 2 m AGL’yi geçti. Gerçek zamanlı tarayıcı testinde ana pistte 55 kt 327. metrede, temas 1023. metrede, tam duruş 1152. metrede gerçekleşti. Ek tarayıcı denemesinde altı başlangıç noktası beş kez dolaşıldı. Her turun sonunda 135 geometri, 19 doku ve 18 WebGL programı ölçüldü. Su ve fener çarpışmasında kaza ekranı ve R ile dönüş çalıştı.
+
+**Sınırlar** — Tek tek ağaçlarda çarpışma yok. Bina konturları yaklaşık. Ağaç temas gölgeleri, rüzgâr tulumları ve deniz yüzeyi sabit. Uzun süreli bellek ve düşük donanım denemeleri ile gelişmiş atmosfer, su ve malzeme çalışmaları sonraki fazlarda.
+
+## 2026-12-27 — Faz 3, adım 3.1 — HDR ve renk yönetimi
+
+- Dengeli modda sahne tek bir doğrusal HDR tamponuna çiziliyor. Three.js `OutputPass` ACES ton eşlemeyi ve sRGB dönüşümünü son aşamada bir kez uyguluyor. Mevcut Three.js eklentisi yeterli olduğu için yeni paket eklenmedi. HUD ayrı kalıyor.
+- Gökyüzü, güneş, sis, ağaç temas gölgeleri, pist ve uçak ışıkları aynı renk akışına alındı. Geç öğleden sonra için güneşin rengi, ortam ışığı ve pozlama ayarlandı. Güneşe bakan 1920 × 1200 karede ton eşleme öncesi en yüksek kanal değeri 27 idi. 627.543 pikselde en az bir kanal 1'i geçti. Geçersiz değer veya WebGL hatası görülmedi.
+- İlk RGBA16F denemesinden sonra opak görüntü için piksel başına 4 baytlık R11F_G11F_B10F seçildi. Renk ve derinlik için ortak destek varsa 4×, ardından 2× MSAA kullanılıyor. Bu Mac'te 4× çalıştı. Örneklenmeyecek derinlik verisi kopyalanmıyor. HDR geçişi kare başına bir çizim çağrısı ve bir üçgen ekliyor.
+- Tasarruf modunda HDR tamponu serbest kalıyor. Bu modda ve `EXT_color_buffer_float` bulunmayan cihazlarda ACES doğrudan ekrana uygulanıyor. F3'te `Color` satırı aktif yolu gösteriyor. Çıkış sRGB, HDR sahne içi hesaplama için kullanılıyor.
+
+**Performans** — Apple M4, Chromium ve ANGLE Metal. `node scripts/terrain-bench.mjs` ile adımın hemen öncesinde ve sonunda aynı konumlarda, 1,25 sn ısınma ve en az 3 sn ölçümle karşılaştırıldı. Görüntü 1440 × 900 CSS piksel, cihaz piksel oranı 2, dengeli tampon 1920 × 1200, tasarruf 1280 × 800. Son sütun ayrı `--gpu` turunda her üçüncü kareyi ölçen WebGL zamanlayıcısından alındı.
+
+| Sahne | Önce FPS | 3.1 FPS | Önce p95 (ms) | 3.1 p95 (ms) | 3.1 ortanca GPU (ms) |
+|---|---:|---:|---:|---:|---:|
+| Park | 30,3 | 30,3 | 34,4 | 34,3 | 3,47 |
+| Kıyı | 60,1 | 60,2 | 17,5 | 17,6 | 2,92 |
+| Göl | 60,1 | 60,2 | 17,5 | 17,8 | 2,92 |
+| Dağ | 60,1 | 60,3 | 17,5 | 17,8 | 3,11 |
+| Yoğun orman | 60,1 | 60,1 | 17,5 | 17,8 | 3,39 |
+| Orman, tasarruf | 30,1 | 30,1 | 34,0 | 34,3 | 1,66 |
+| Kıyı, tasarruf | 30,3 | 30,2 | 34,2 | 34,6 | 1,52 |
+
+Uçuşta 60, parkta ve tasarrufta 30 FPS sınırı korundu. Kısa ölçüm pencerelerinde fizik sayacı 120–121 adım/sn gösterdi. Ayrı bir maliyet kontrolünde aynı 3.1 kıyı turu, aynı çözünürlük ve 4× MSAA ile iki kez doğrudan ve iki kez HDR ile çizildi. Her karede GPU zaman sorgusu yapıldı. Ortanca GPU süresi doğrudan çizimde 2,29–2,32 ms, HDR ile 3,39–3,47 ms oldu. Bu sonuçlar tek cihazda kısa uçuşları kapsıyor.
+
+**Doğrulama** — Tip kontrolü, lint, biçim kontrolü, 56 Vitest testi, 6 Playwright senaryosu ve üretim derlemesi geçti. Yeni tarayıcı testleri duraklatmada boyut değişimini, üç tasarruf döngüsünde doku sayısını ve HDR uzantısız çalışmayı sınadı. Gerçek zamanlı uçuşta 55 kt 327. metrede, temas 1023. metrede ve duruş 1152. metrede kaydedildi. Vite'ın mevcut JSBSim `node:module` uyarısı sürüyor. Üretim sürümünde F3, JSBSim 120 Hz ve HDR çıktısı doğrulandı. Konsol ve ağ hatası görülmedi.
+
+Yerel görseller `screenshots/phase3-before/`, `screenshots/phase3-1/`, `screenshots/step-3.1-bay.png`, `screenshots/step-3.1-light.png` ve `screenshots/phase3-1-f3.png` içinde. 3.2 atmosfer ve gün döngüsü için kullanıcı onayı bekleniyor.
+
+## 2026-12-27 — Faz 3, adım 3.2 ve mobil çevrimdışı uçuş
+
+- Gökyüzü malzemesi irtifaya ve güneş açısına göre Rayleigh ve Mie saçılmasını yaklaşık hesaplıyor. Başlangıç saati 17.30. Sabit 39° kuzey enlemi ve 21° güneş deklinasyonuyla tek bir yaz günü modelleniyor. Ay güneşin karşısında. Yıldızlar ve bulutlar prosedürel. Takram değerlendirildi. Mobil boyutu ve ek çizim yükünü sınırlamak için mevcut Three.js geçişinde analitik hesap seçildi. Yeni paket, atmosfer dokusu veya çizim geçişi eklenmedi.
+- Duraklatma menüsünde saati sürüklemek, fiziği ilerletmeden görüntüyü yeniliyor. Sabit, gerçek zaman, 60× ve 600× yalnızca gökyüzü saatini etkiliyor. Işık, sis, su, orman, yerleşim pencereleri ve pist ışıkları ortak güneş verisini kullanıyor. Arazi ve yapılarda sabit yöne işlenmiş koyuluklar azaltıldı. Gece aynı ışık ve gölge haritası Ay için kullanılıyor.
+- Ana işaretçisi dokunmatik olan cihazlarda yatay düzen ve 30 FPS tasarruf modu varsayılan. Ekran kilidi desteklenmezse telefonu çevirmek yeterli. Dikey konuma geçişte uçuş duruyor. Gaz, uçuş kolu, fren ve flaplar klavye ile aynı uçuş modeline bağlı. Duraklatma menüsünde son FPS ölçümü görülebiliyor.
+- Üretim derlemesi bir web uygulaması manifesti ve sürümlü servis çalışanı üretiyor. Yalnızca listelenen statik dosyalar saklanıyor. Önbellek kurulumunda eksik dosya varsa yeni sürüm devreye girmiyor. Güncelleme eski sekmeler kapandıktan sonra etkinleşiyor. Harita cihazda üretiliyor. Kaynak haritaları liste dışında. İlk çevrimiçi açılışta duraklatma menüsünde “Çevrimdışı uçuş hazır” beklenmeli. Kullanıcı veya tarayıcı site verilerini silerse indirme tekrarlanır.
+- 3.1 çıktısı 2.474.197 bayt, dosya bazında gzip ile 723.256 bayttı. Yeni önbellek listesi 12 dosya, 2.502.845 bayt, gzip ile 739.152 bayt. Fark 15.896 sıkıştırılmış bayt. Servis çalışanının kendisi ayrıca 1.732 bayt. Bunlar dosya toplamları. Gerçek ağ tüketimi sıkıştırma, HTTP önbelleği ve güncellemelere bağlı. Yeni ücretli servis gerekmiyor. Telefonda ilk kurulum için üretim çıktısı HTTPS üzerinden sunulmalı. Bu oturumda dışarıya yayın yapılmadı.
+
+**Performans** — Aynı Apple M4, Chromium ve ANGLE Metal. Her satır için 1,25 sn ısınma ve en az 3 sn ölçüm. `node scripts/terrain-bench.mjs --gpu` ile adımın başında ve sonunda her üçüncü karede GPU sorgusu yapıldı. Masaüstü 1440 × 900, DPR 2. Dengeli tampon 1920 × 1200 ve tasarruf 1280 × 800.
+
+| Masaüstü | FPS önce → sonra | p95 ms önce → sonra | Ortanca GPU ms önce → sonra |
+|---|---:|---:|---:|
+| Park | 30,1 → 30,2 | 34,9 → 34,6 | 3,54 → 3,82 |
+| Kıyı | 60,1 → 60,1 | 17,5 → 18,0 | 3,62 → 3,24 |
+| Göl | 60,2 → 60,3 | 18,0 → 18,1 | 3,12 → 3,03 |
+| Dağ | 60,1 → 60,1 | 17,6 → 18,0 | 3,27 → 3,13 |
+| Yoğun orman | 60,2 → 60,2 | 17,7 → 18,2 | 3,45 → 3,41 |
+| Orman, tasarruf | 30,1 → 30,1 | 34,6 → 35,0 | 1,55 → 1,56 |
+| Kıyı, tasarruf | 30,3 → 30,3 | 34,8 → 35,1 | 1,54 → 1,51 |
+
+`node scripts/terrain-bench.mjs --mobile --gpu` ile dokunmatik kontroller hazırken atmosferin öncesi ve sonrası karşılaştırıldı. Chromium mobil görünüm 844 × 390, DPR 3. Tasarruf tamponu 1488 × 687, dengeli 1688 × 780. Bu ölçümlerde GPU yine Apple M4.
+
+| Mobil görünüm | FPS önce → sonra | p95 ms önce → sonra | Ortanca GPU ms önce → sonra |
+|---|---:|---:|---:|
+| Park | 30,2 → 30,3 | 34,8 → 34,3 | 1,52 → 1,48 |
+| Kıyı, tasarruf | 30,2 → 30,2 | 34,4 → 34,6 | 1,35 → 1,44 |
+| Orman, tasarruf | 30,1 → 30,2 | 50,0 → 34,4 | 1,77 → 1,49 |
+| Kıyı | 60,2 → 60,1 | 17,7 → 17,7 | 2,33 → 2,16 |
+| Göl | 60,3 → 60,0 | 17,9 → 17,7 | 2,16 → 2,11 |
+| Dağ | 59,7 → 60,0 | 18,3 → 17,7 | 2,15 → 2,33 |
+| Yoğun orman | 60,0 → 60,3 | 18,4 → 17,8 | 2,54 → 2,47 |
+
+Masaüstünde kıyı, göl, dağ ve ormanın çizim sayıları 99, 102, 95 ve 105 olarak kaldı. Fizik 120–121 adım/sn. Mobil dengeli modda ortanca GPU farkı −0,17 ile +0,18 ms arasındaydı. Kısa ve hız sınırlı ölçümlerden telefonun pil, ısınma veya uzun uçuş performansı çıkarılamaz.
+
+**Kare aralıkları** — Atmosfer eklendikten sonraki ilk GPU sorgusuz mobil orman turunda tasarruf modunda p95 50,7 ms oldu. Daha uzun ölçümde ekranın yenileme zamanı ile çizim hedefi arasındaki farkın 0,5 ms eşiğine geldiği anlarda bir uzun ve bir kısa kare görüldü. Motor, kabul edilen erken yenilemede sonraki hedefi o ana göre hesaplıyor. Kalan yenilemelerde mevcut zamanlama korunuyor. Aynı orman uçuşunda 450 ardışık karede 24–43 ms aralığı dışında kalanların sayısı 39'dan sıfıra, en uzun aralık 51,6 ms'den 35,8 ms'ye düştü. Son turda en kısa aralık 30,9 ve p95 34,6 ms oldu. Zamanlama koşulu ayrıca 59,94, 60, 60,003, 90, 120 ve 144 Hz sentetik zaman damgalarında iki FPS sınırı ile sınandı.
+
+**Gün batımı** — Mobil görünümde 600× hızda 19.02–20.33 aralığındaki kıyı uçuşu dokuz saniye boyunca ortalama 30,1 FPS verdi. Başlangıçta ve sonda 18 doku, 70 geometri ve 77 çizim çağrısı vardı. WebGL hata döndürmedi. Görseller `screenshots/phone-sunset.png` ve `screenshots/phone-dusk.png`.
+
+**Doğrulama** — Tip kontrolü, lint, Prettier, 60 Vitest testi, yedi Playwright senaryosu ve üretim derlemesi geçti. İlk tarayıcı turunda Vite'ın Three.js modülüne giden tek bir istek hata verdi. Dört açılışta HTTP 200 döndü ve art arda iki tam test turunda hata tekrarlanmadı. Son klavye uçuşunda 55 kt 327. metrede, iniş 1026. metrede, duruş 1155. metrede kaydedildi. Üretimdeki F3 kontrolünde JSBSim 120 Hz, HDR ve ACES etkin, konsol temizdi. Vite'ın mevcut JSBSim `node:module` uyarısı sürüyor.
+
+`node scripts/offline.mjs` üretim önizlemesinde ilk sekmeyi kapattıktan sonra çevrimdışı yeni sekme açtı. Sayfa, CSS, JS, arazi işçisi ve WASM istekleri yerel önbellekten geldi. Dokunmatik girişle kıyı turu, ekran döndürme, flaplar ve pistten kalkış sınandı. Gaz ve uçuş koluyla irtifa 31 ft'den 87 ft'ye çıktı. Test Chromium dokunmatik emülasyonunda yapıldı. Gerçek Android ve iOS cihazlarda ekran kilidi, ana ekrandan açılış, kalıcı depolama ve ısınma ayrıca sınanmalı.
+
+Yerel görseller `screenshots/day-sunset.jpg`, `screenshots/day-night-runway.jpg`, `screenshots/phone-coast.png`, `screenshots/phone-menu.png`, `screenshots/phone-climb.png` ve `screenshots/phase3-2-f3.png`. 3.3 gölge çalışması için kullanıcı onayı bekleniyor.
+
+## 2026-12-27 — Faz 3, adım 3.3 — Kademeli gölgeler ve temas
+
+- Three.js 0.187 ile gelen `SunLight` aynı atlası paylaşan iki gölge kademesi kullanıyor. Gölge kamerası görüş alanını izliyor. Kademeler arasında yumuşak geçiş ve gölge dokusu üzerinde sabitlenmiş örnekleme var. PCF filtresi ve yüzeyden uzaklık ayarları eğik güneşte kanat üzerindeki çizgileri azaltacak şekilde ayarlandı. Gündüz güneş, gece Ay yönü geçerli.
+- Dengeli modda atlas 2560 × 1280 ve menzil 172 m. Tasarrufta 1536 × 768 ve 100 m. Atlas alanı tasarrufta %64 azalıyor. Önceki tek harita 1024 × 1024 idi. Yeni modlar sırasıyla 3,13 ve 1,13 kat piksel içeriyor. Çözünürlük ve mesafe F3'te `Shadows` satırında görülebiliyor. Yakına öncelik verildiği için uzak dağların tüm araziye düşen gölgeleri hesaplanmıyor.
+- Kule, hangarlar, park uçakları, evler ve deniz feneri gölge veriyor. Yol ve apron yüzeyleri gölge alıyor. Yakındaki ağaçların gövde ve yaprak gölgeleri mevcut doku ve geometriyle eğime göre yansıtılıyor. Bu yaklaşık gölgeler tasarrufta kapalı. Ormandaki binlerce ağaç iki kademede yeniden çizilmiyor.
+- Uçağın sabit parçaları yalnızca gölge kamerasına görünen tek bir geometride toplandı. Cam maskesi, kontrol yüzeyleri ve tekerlekler bağımsız kaldı. Ana pistte ilk CSM denemesi 139 çağrıydı. Birleştirme ve küçük ayrıntıların elenmesiyle temas gölgesi dahil 108 oldu. Önceki sürümde 106 idi.
+- Gövdenin ve üç lastiğin altında tek bir yüzey üzerinde yumuşak temas gölgesi çiziliyor. Tekerlekler ayrı ayrı süspansiyon hareketi, uçak yönelimi ve zemin eğimine göre izleniyor. Temas gölgesi 5 m AGL'de tamamen sönüyor ve su üzerinde çizilmiyor.
+- Yeni bağımlılık veya indirilecek doku yok. Üretimde çevrimdışı listedeki 12 dosya 2.508.283 bayt. Gzip toplamı 739.152 bayttan 741.011 bayta çıktı. ZIP, statik siteyi kaynak haritaları olmadan içeriyor. Önceki sürümün ZIP'i korundu.
+
+**Performans** — Tablolarda 3.2 → 3.3 karşılaştırılıyor. İki sürüm aynı Apple M4, Chromium ve ANGLE Metal üzerinde aynı rotalarda ölçüldü. Her konumda 1,25 sn ısınma, en az 3 sn örnekleme ve üç karede bir GPU zaman sorgusu kullanıldı. Masaüstü için `node scripts/terrain-bench.mjs --gpu` ile 1440 × 900, DPR 2, 1920 × 1200 dengeli ve 1280 × 800 tasarruf tamponları kullanıldı.
+
+| Masaüstü | FPS | p95 (ms) | Ortanca GPU (ms) | Çizim çağrısı |
+|---|---:|---:|---:|---:|
+| Park | 30,3 → 30,3 | 34,6 → 34,2 | 3,22 → 3,96 | 106 → 108 |
+| Kıyı | 60,2 → 60,1 | 17,6 → 17,7 | 3,00 → 3,58 | 99 → 98 |
+| Göl | 60,2 → 60,2 | 17,5 → 17,8 | 2,85 → 3,04 | 102 → 101 |
+| Dağ | 60,2 → 60,2 | 17,5 → 17,8 | 2,79 → 2,91 | 95 → 94 |
+| Yoğun orman | 60,1 → 60,2 | 17,8 → 17,8 | 3,41 → 3,10 | 105 → 104 |
+| Orman, tasarruf | 30,2 → 30,1 | 34,4 → 34,4 | 1,42 → 1,59 | 95 → 94 |
+| Kıyı, tasarruf | 30,3 → 30,3 | 34,3 → 34,3 | 1,35 → 1,41 | 90 → 89 |
+
+Mobil görünüm `node scripts/terrain-bench.mjs --mobile --gpu` ile Chromium'da 844 × 390, DPR 3, dokunmatik giriş açık olarak çalıştırıldı. Tamponlar tasarrufta 1488 × 687 ve dengeli modda 1688 × 780. Fiziksel bir telefonun grafik işlemcisi, pil tüketimi ve ısınması ölçülmedi.
+
+| Mobil görünüm | FPS | p95 (ms) | Ortanca GPU (ms) | Çizim çağrısı |
+|---|---:|---:|---:|---:|
+| Park | 30,3 → 30,2 | 34,8 → 34,3 | 1,26 → 1,77 | 105 → 107 |
+| Kıyı, tasarruf | 30,2 → 30,2 | 34,4 → 34,1 | 1,37 → 1,65 | 96 → 95 |
+| Orman, tasarruf | 30,2 → 30,2 | 34,6 → 34,3 | 1,41 → 1,89 | 97 → 96 |
+| Kıyı | 60,1 → 60,1 | 18,0 → 18,3 | 2,12 → 2,22 | 106 → 105 |
+| Göl | 60,2 → 60,2 | 18,0 → 18,0 | 2,01 → 2,11 | 103 → 102 |
+| Dağ | 60,1 → 60,0 | 18,0 → 18,1 | 2,20 → 2,11 | 96 → 95 |
+| Yoğun orman | 60,2 → 60,0 | 17,8 → 17,9 | 2,25 → 2,35 | 108 → 107 |
+
+Dengeli uçuşta masaüstünde 60,1–60,2 FPS, mobil görünümde 60,0–60,2 FPS ölçüldü. Mobil tasarrufta iki rota da 30,2 FPS verdi. Fizik 120–121 adım/sn. Dengeli uçuşlarda p95 en fazla 0,3 ms arttı. Ortanca GPU süresinde en büyük artış parkta görüldü. Masaüstünde 0,74 ms, mobil görünümde 0,51 ms artış oldu. Mobil tasarruf modunda orman uçuşunun farkı 0,48 ms oldu. Kısa ölçümler FPS sınırı ve koşular arasındaki değişkenlik dikkate alınarak yorumlanmalı. Üretim önizlemesinde F3 iki adet 1280² kademe, 172 m, HDR ve 120 Hz fizik gösterdi. Konsol hatası görülmedi.
+
+**Doğrulama** — Tip kontrolü, ESLint, Prettier, 62 Vitest testi, üretim derlemesi ve ZIP doğrulaması geçti. İlk Playwright turunda Vite'ın geliştirme istemcisi ve iki arazi modülü için `net::ERR_ABORTED` kaydedildi. Uçak iniş ve duruşa ulaşsa da ağ kontrolü başarısız oldu. Ağ kontrolünü değiştirmeden ayrı çalıştırılan yedi senaryo geçti. 55 kt 327. metrede, temas 1023. metrede, duruş 1152. metrede kaydedildi. Üç güç modu değişiminde gölge atlası doğru boyutlara döndü ve doku sayısı artmadı. Üç pist başlangıcında temas gölgesi açık, üç hava başlangıcında kapalıydı. Üretim sürümü çevrimdışı yeni sekmede açıldı. Dokunmatik kumandalarla 31 ft'den 87 ft'ye tırmanıldı. Vite'ın JSBSim `node:module` uyarısı sürüyor.
+
+Karşılaştırma görüntüleri `screenshots/shadow-before/` ve `screenshots/shadow-after/` içinde. Aynı kamera açısından `tower.jpg` kule ve hangarları, `wheel.jpg` lastik temasını, `high.jpg` kanat izini gösteriyor. 3.4 arazi malzemeleri için kullanıcı onayı bekleniyor.
+
+## 2026-12-27 — Poyraz S, Toros ST ve uçak seçimi
+
+**Kullanım** — P veya masaüstündeki uçak adı menüyü açar. Dokunmatik ekranda duraklatma simgesi kullanılır. Yeni uçuş için önce uçak, sonra pist veya hava rotası seçilir. “Devam et” seçimi iptal eder. “Piste dön” seçilen uçakla son meydana gider. Sayfa yeniden açıldığında varsayılan C172’dir.
+
+- Poyraz S, TC-POY tescilli iki koltuklu bir spor uçağı. Alçak kanadı, yukarı kıvrık uçları ve bombeli kanopisi var. Toros ST, TC-TOR tescilli geniş üst kanatlı kısa pist uçağı. Büyük açık lastikler, çift kanat desteği ve daha dik kuyruk kullanıyor. İki uçak da kurgusal. Üçünün gövde kaplamaları, perçinleri, panel çizgileri, pilot ve kulaklığı, kontrol yüzeyleri ve ışıkları yerelde üretiliyor. Hazır bir 3B uçak modeli eklenmedi. Araştırma kaydı `ASSET_CREDITS.md` içinde.
+- JSBSim, ortak `skyhawk172.xml` şablonunu yüklerken kanat ölçülerini, boş ağırlığı, ataleti, profil sürüklemesini, depo yüksekliğini ve kanat ucu temasını uçağa göre ayarlar. Şablonu `c172Model.ts` doldurur. Motor, pervane, ana iniş takımı bağlantıları ve temel aerodinamik eğriler ortaktır. Değerler oyun için tasarlandı. Gerçek uçak verisi olarak kullanılmamalıdır.
+- Yardımlı moddaki ilk Poyraz pist testinde uçak frenleme sırasında sol çime çıktı. Pervane torku düzeltmesi artık kanat alanı ve açıklığına göre ölçekleniyor. Elle kumandada bu düzeltme uygulanmıyor. Aynı başlangıçta (640 m, 51 m/sn, %75 gaz, 60 sn yardımlı uçuş) gösterge hızları C172 için 97,7 kt, Poyraz için 114,8 kt, Toros için 87,1 kt ölçüldü. Yardımlı kalkış yönlendirmesi aynı sırayla 55, 55 ve 50 kt.
+- Boya ve camda görüş açısı, güneş ve gün saatine bağlı yaklaşık gökyüzü yansıması var. Dünya ikinci kez çizilmiyor. Kuyruk ışığı, kanat ucu seyir ışıkları ve çakarlar tek çağrıda çiziliyor. Sabit kanat panelleri ve yatay kuyruk uçları birleştirildi. Küçük oval parçaların üçgen sayısı azaltıldı. Parkta kamera 14,6 m yerine 12,8 m mesafede. Sadece etkin uçak sahnede tutuluyor.
+- Yeni bağımlılık yok. Menüdeki üç WebP önizlemesi oyundaki uçaklardan üretildi. Toplam 33.902 bayt. Çevrimdışı liste 12 dosyadan 15 dosyaya, gzip toplamı 741.011 bayttan 780.035 bayta çıktı.
+
+**Performans** — Başlangıçtaki C172 ve yeni üç uçak aynı Apple M4 üzerinde Chromium ve ANGLE Metal ile sırayla ölçüldü. `node scripts/terrain-bench.mjs --gpu --aircraft=poyraz` komutu her uçak için tekrarlandı. Dokunmatik emülasyonda `--mobile` eklendi. Her konumda 1,25 saniye ısınma ve en az 3 saniye örnekleme yapıldı. Masaüstünde 1920 × 1200 ve 1280 × 800, mobil görünümde 1688 × 780 ve 1488 × 687 çizim tamponları kullanıldı.
+
+Tablolardaki değerler sırasıyla **FPS / p95 kare aralığı (ms) / ortanca GPU süresi (ms) / çizim çağrısı**. Park ve tasarruf 30 FPS ile, dengeli uçuş 60 FPS ile sınırlı. Mobil görünüm fiziksel telefonda işlemci, pil veya ısınma ölçümü sağlamaz.
+
+| Masaüstü | Önce, C172 | C172 | Poyraz S | Toros ST |
+|---|---:|---:|---:|---:|
+| Park | 30,0 / 34,5 / 3,76 / 108 | 30,1 / 34,4 / 3,78 / 102 | 30,1 / 34,7 / 4,25 / 102 | 30,2 / 34,4 / 4,02 / 99 |
+| Kıyı | 60,1 / 18,0 / 3,54 / 98 | 60,1 / 17,7 / 3,63 / 92 | 60,1 / 18,0 / 3,54 / 92 | 60,2 / 17,9 / 3,40 / 89 |
+| Göl | 60,2 / 18,1 / 3,04 / 101 | 60,2 / 17,4 / 3,08 / 95 | 60,2 / 17,6 / 3,01 / 95 | 60,2 / 18,0 / 2,94 / 92 |
+| Dağ | 60,2 / 17,9 / 3,10 / 94 | 60,2 / 17,8 / 2,87 / 88 | 60,2 / 17,7 / 3,03 / 88 | 60,2 / 18,0 / 2,75 / 85 |
+| Orman | 60,1 / 18,0 / 3,20 / 104 | 60,2 / 17,8 / 3,12 / 98 | 60,2 / 17,7 / 3,32 / 97 | 60,2 / 17,9 / 3,14 / 95 |
+| Orman, tasarruf | 30,1 / 34,6 / 1,60 / 94 | 30,2 / 34,6 / 1,61 / 88 | 30,1 / 34,6 / 1,58 / 88 | 30,1 / 34,7 / 1,57 / 86 |
+| Kıyı, tasarruf | 30,2 / 34,6 / 1,45 / 89 | 30,2 / 34,5 / 1,52 / 83 | 30,3 / 34,2 / 1,27 / 83 | 30,3 / 34,4 / 1,49 / 80 |
+
+| Mobil görünüm | Önce, C172 | C172 | Poyraz S | Toros ST |
+|---|---:|---:|---:|---:|
+| Park | 30,3 / 34,4 / 1,84 / 107 | 30,3 / 34,3 / 1,70 / 101 | 30,3 / 34,5 / 1,87 / 101 | 30,0 / 34,5 / 1,64 / 98 |
+| Kıyı | 60,1 / 18,2 / 2,29 / 105 | 60,1 / 17,9 / 2,24 / 99 | 60,2 / 18,3 / 2,19 / 99 | 60,3 / 18,3 / 2,15 / 96 |
+| Göl | 60,1 / 17,9 / 2,12 / 102 | 60,2 / 17,8 / 2,27 / 96 | 60,0 / 18,0 / 2,00 / 96 | 60,0 / 18,1 / 1,98 / 93 |
+| Dağ | 60,0 / 17,9 / 2,20 / 95 | 60,1 / 17,9 / 2,21 / 89 | 60,3 / 17,7 / 2,01 / 89 | 60,1 / 18,2 / 2,04 / 86 |
+| Orman | 60,3 / 18,1 / 2,30 / 107 | 60,1 / 17,9 / 2,58 / 101 | 60,0 / 18,0 / 2,35 / 101 | 60,0 / 18,2 / 2,31 / 98 |
+| Orman, tasarruf | 30,2 / 34,2 / 1,66 / 96 | 30,2 / 34,6 / 1,68 / 90 | 30,2 / 34,2 / 1,75 / 90 | 30,2 / 34,8 / 1,72 / 87 |
+| Kıyı, tasarruf | 30,2 / 34,6 / 1,59 / 95 | 30,2 / 34,4 / 1,62 / 89 | 30,2 / 34,5 / 1,54 / 89 | 30,2 / 34,6 / 1,58 / 86 |
+
+Dengeli uçuşta masaüstü 60,1–60,2 FPS, mobil görünüm 60,0–60,3 FPS verdi. Fizik saniyede 120–121 adım yaptı. Masaüstünde kıyı uçuşu 98 çağrıdan C172 ve Poyraz için 92’ye, Toros için 89’a indi. Başlangıçtaki C172’ye göre en büyük ortanca GPU artışı masaüstü parkta Poyraz ile 0,49 ms oldu. Mobil dengeli orman uçuşunda C172 için 0,28 ms artış ölçüldü. Dengeli uçuş rotalarında p95 en çok 0,3 ms, tasarrufta 0,6 ms arttı. Kısa, FPS sınırlı ölçümlerde küçük farklar koşudan koşuya değişebilir.
+
+**Doğrulama** — Tip kontrolü, ESLint, değişen kodun Prettier kontrolü, 71 Vitest testi, sekiz Playwright testi ve üretim derlemesi geçti. Vite’ın JSBSim için mevcut `node:module` uyarısı sürüyor. Her uçak üç pistten de havalandı. Ana pistte klavye ile C172 koşusunda 55 kt 327. metrede, temas 1024. metrede ve tam duruş 1154. metrede gerçekleşti.
+
+Üç uçak dokuz değişim boyunca aynı ana pistte sırayla yüklendi. Her defasında sahnede tek oyuncu uçağı kaldı. C172 ve Poyraz’da sahne 66 geometri ve 19 doku, Toros’ta 69 geometri ve 18 doku kullandı. Tekrarlarda sayılar sabit kaldı. Bu deneme uzun süreli bellek profilini kapsamıyor.
+
+`node scripts/offline.mjs` üretim önizlemesini ağ kapalıyken yeni sekmede açtı. Üç önizleme, arazi işçisi, JS ve WASM dahil bütün istekler servis çalışanından geldi. Poyraz’la kıyı turu, ekran döndürme, Toros’a geçiş, flaplar ve dokunmatik kalkış sınandı. İrtifa 31 ft’den 93 ft’ye yükseldi.
+
+Oyun içi görüntüler `screenshots/aircraft/` dizininde. `menu.jpg` seçim panelini, `poyraz-sunset.jpg` ve `poyraz-ridge.jpg` alçak kanatlı uçağı, `toros-summit.jpg` ve `toros-night.jpg` dağ uçuşu ile gece ışıklarını gösteriyor. Bu çalışma uçaklara odaklandı. 3.4 arazi malzemeleri ayrı adım olarak duruyor.
+
+---
+
+## 2026-12-27 — Docker Compose ile yerel çalıştırma
+
+Docker, oyunu Node.js 24 ile derliyor. Caddy yalnızca derlenen dosyaları `127.0.0.1:8080` üzerinden sunuyor. Port `ALTITUDE_PORT` ile değiştirilebiliyor. [README](README.md) ilk kurulum, tekrar açma, durdurma ve Vite ile geliştirme komutlarını içeriyor.
+
+OrbStack üzerinde `docker compose config --quiet` ve `docker compose up -d --build --wait` geçti. `docker compose stop web` sonrasında `docker compose up -d` yeniden derleme yapmadan servisi başlattı. Sağlık kontrolü geçti. WASM ve JS modülü doğru içerik türleriyle sunuldu. Kaynak haritası ve `package.json` istekleri 404 döndü.
+
+`node scripts/offline.mjs http://127.0.0.1:8080/` ile 15 dosyanın önbelleğe alındığı doğrulandı. Ağ kapalıyken yeni sekmede Toros ST dokunmatik kontrollerle 31 ft'den 93 ft'ye tırmandı.
+
+Yerel tip kontrolü, ESLint, 71 birim testi, Vite ile 8 Playwright testi ve üretim derlemesi geçti. JSBSim için mevcut `node:module` uyarısı sürüyor.
+
+Sıradaki görsel çalışma 3.4 arazi PBR malzemeleri.
+
+---
+
+## 2026-12-27 — Faz 3, adım 3.4 — Arazi dokuları ve manevra tepkisi
+
+### Arazi
+
+- Arazi artık Three.js `MeshStandardMaterial` ile çiziliyor. İşçi, önceki renk dokusunun dört kanalına kaya örtüsünü, yüzey gölgelenmesini, kum veya kar miktarını ve tarla oranını yazıyor. Kaya ve kar dağılımı yüksekliğe ve eğime bağlı. Malzemelerin pürüzlülüğü ve güneşe tepkisi farklı.
+- 512 × 512 ayrıntı dokusunun kırmızı kanalı su ve yakındaki çim için kullanılıyor. Diğer kanallarda kesintisiz kaya kabartısı ve yüzey normalini hesaplayan iki eğim var. Aynı doku farklı yön ve ölçeklerde örnekleniyor. Yakındaki dik yüzeylerde üç eksenden örnekleme 3,2–6 km arasında kademeli olarak kapanıyor. Tasarruf modunda iki yan izdüşüm atlanıyor. Tarla dokusu yalnızca tarla görünen yerlerde okunuyor.
+- Tarlalarda parsel genişlikleri, ekin renkleri ve sıra izleri değişti. Son gürültü katmanının piksel verisi doğrudan yeniden kullanılıyor. Ek doku indirmesi, çizim geçişi veya bağımlılık yok. Arazi geometrisi ve çarpışma kaynağı korunuyor. Çevrimdışı listede 15 dosya ve toplam 2.560.910 bayt var.
+
+### Uçuş
+
+- Yardımlı mod daha önce tüm uçaklarda en fazla 32° yatış istiyordu. Yükseklik dümeni de yatışta bile aynı tırmanış hızını hedefliyordu. Yeni ayarda yatış arttıkça çekişin tırmanışa ayrılan kısmı azalıyor. Dönüş sırasında burnu yatayda çeviren açısal hız sönümleme hesabından düşülüyor. Gerekli ek kaldırma için kumanda, geçici düzeltmeyi yükseklik dümenine veriyor. Böylece dönüşten sonra trimde daha az düzeltme kalıyor.
+- Yeterli hız ve yükseklikte flaplar kapalıyken yatışla birlikte tam çekişin hedefi Poyraz S’te 62°, C172’de 48°, Toros ST’de 44°. Bunlar oyun içi kumanda hedefleri. Gerçekleşen yatış kısa süreliğine daha büyük olabilir. Ek yatış yerden 20–80 m arasında ve kalkış için önerilen hızdan 10–36 kt daha yüksek hızlarda kademeli açılıyor. Flaplar açıldıkça azalıyor.
+- Kısa ↑ ve ↓ girişlerinin etkisi yumuşatıldı. Gerçekçi modda klavyenin tam sapmaya ulaşması daha uzun sürüyor. Tam dümen hareketi ve elle trim korunuyor. Dokunmatik kolla çapraz çekişte dairesel alanın yatışı azaltması yardımlı modda telafi edildi. JSBSim, 120 Hz fizik adımı, stall eşiği ve kaza sınırları aynı. Rakip uçak veya savaş mekaniği eklenmedi.
+- Poyraz S karşılaştırmasında başlangıç 640 m, 51 m/sn, %75 gaz. Sekiz saniye düz uçuş sonrası ayrı denemelerde 150 ms ↓ girişinin tepe burun hareketi 3,14° → 1,39°, ↑ girişininki 3,06° → 1,47° oldu. Sekiz saniye → ile yön değişimi 45,08° → 90,91°, → ve ↓ birlikteyken 54,90° → 151,56° oldu. İkinci manevrada hız yaklaşık 101 kt’den 89 kt’ye indi. Tepe yük 2,22 g oldu, stall görülmedi.
+- Kıyı turunda tarayıcı girdileriyle beş saniye sağ yatış ve çekişte 64,18°, dokunmatik emülasyonda sol çapraz çekişte 61,04° yatış görüldü. Kumanda bırakıldıktan yaklaşık altı saniye sonra yatışlar 0,11° ve 0,08° oldu.
+
+### Performans
+
+Aynı Apple M4, Chromium ve ANGLE Metal üzerinde C172 ile `node scripts/terrain-bench.mjs --gpu` ve `--mobile --gpu` çalıştırıldı. Her noktada 1,25 sn ısınma ve en az 3 sn örnekleme yapıldı. Değerler önce → sonra şeklinde. Masaüstü tamponları 1920 × 1200 ve 1280 × 800, mobil emülasyonda 1688 × 780 ve 1488 × 687. Mobil ölçüm fiziksel telefon performansını göstermiyor.
+
+| Masaüstü | FPS | p95 (ms) | Ortanca GPU (ms) | Çizim çağrısı |
+|---|---:|---:|---:|---:|
+| Park | 30,3 → 30,3 | 34,4 → 34,5 | 4,46 → 4,26 | 102 → 102 |
+| Kıyı | 60,1 → 60,2 | 18,1 → 17,7 | 2,97 → 3,34 | 92 → 92 |
+| Göl | 60,2 → 60,1 | 17,9 → 17,8 | 2,72 → 3,31 | 95 → 95 |
+| Dağ | 60,2 → 60,1 | 18,0 → 17,7 | 2,71 → 3,27 | 88 → 88 |
+| Orman | 60,2 → 60,2 | 17,9 → 18,0 | 3,01 → 3,58 | 98 → 98 |
+| Orman, tasarruf | 30,2 → 30,1 | 34,4 → 34,3 | 1,55 → 2,38 | 88 → 89 |
+| Kıyı, tasarruf | 30,2 → 30,2 | 34,3 → 34,1 | 1,48 → 1,51 | 83 → 83 |
+
+| Mobil emülasyon | FPS | p95 (ms) | Ortanca GPU (ms) | Çizim çağrısı |
+|---|---:|---:|---:|---:|
+| Park | 30,3 → 30,2 | 34,3 → 34,4 | 1,53 → 2,03 | 101 → 101 |
+| Kıyı | 60,2 → 60,0 | 17,8 → 18,3 | 1,87 → 2,31 | 99 → 99 |
+| Göl | 60,0 → 60,1 | 18,0 → 18,1 | 2,36 → 2,18 | 96 → 96 |
+| Dağ | 60,2 → 60,2 | 18,0 → 18,0 | 2,80 → 2,12 | 89 → 89 |
+| Orman | 60,1 → 60,0 | 18,0 → 18,2 | 2,95 → 2,46 | 101 → 101 |
+| Orman, tasarruf | 30,3 → 30,2 | 34,4 → 34,3 | 1,57 → 1,92 | 90 → 90 |
+| Kıyı, tasarruf | 30,2 → 30,2 | 34,5 → 34,3 | 1,38 → 1,60 | 89 → 89 |
+
+Masaüstünde dengeli uçuşta ortanca GPU süresi 0,37–0,59 ms arttı. En yüksek artış tasarrufta orman rotasında 0,83 ms oldu. Fizik 120–121 adım/sn. Ölçümler kısa ve kare hızı sınırlı. Aynı bilgisayarda çalışan diğer işler ve son karede görünür ağaç sayısı değişebiliyor. Karşılaştırmalar `screenshots/ground-before/screenshots/` ve `screenshots/ground-final/screenshots/` içinde. Klavye ve dokunmatik manevra görüntüleri `screenshots/ground-final/` içinde.
+
+### Doğrulama
+
+Tip kontrolü, ESLint, değişen kodun Prettier kontrolü, 78 Vitest testi ve üretim derlemesi geçti. Vite'ın JSBSim için verdiği mevcut `node:module` uyarısı sürüyor. İlk Playwright turunda kalkış, iniş ve fren tamamlandı ancak Three.js için tek bir `net::ERR_ABORTED` kaydı ağ kontrolünü başarısız kıldı. Ayrı ölçüm sunucusu kapatıldıktan sonra aynı sekiz test değişiklik yapılmadan geçti. Son turda C172, 328. metrede 55 kt’ye ulaştı, 1010. metrede piste temas etti ve 1138. metrede durdu.
+
+Yerel Docker servisi yeniden derlendi ve sağlık kontrolünden geçti. `node scripts/offline.mjs http://127.0.0.1:8080/` ile bağlantı kapalıyken yeni sekmede tüm istekler servis çalışanından geldi. Poyraz S ile kıyı turu ve Toros ST ile 31 ft’den 88 ft’ye dokunmatik kalkış doğrulandı.
+
+Sıradaki görsel adım 3.5 volumetrik bulutlar ve düşük maliyetli seçenek.
+
+## 2026-12-27 — Şimşek X ile serbest akrobasi
+
+Kullanıcı bu aşamada serbest akrobasi ve keskin dönüşleri seçti. Şimşek X (TC-SMX) hangardaki dördüncü uçak. Yerel modelin kısa, neredeyse düz kanadı, kırmızı gövdesi ve şimşek desenleri var. Motor ve pervane diğer uçaklarla ortak. Kanat açıklığı 26 ft, alanı 132 ft². Kütle, atalet, sürükleme ve kanatçık etkisi bu kurgusal uçak için ayarlandı. İlk iniş denemesinde fren sırasında uçak çime çıktı. Pervane torku düzeltmesine kanatçık etkinliği de katılınca pistte durdu. Diğer üç uçağın kanatçık katsayısı 0,165 olarak kaldı.
+
+### Kumanda ve kamera
+
+Şimşek X’in hava turları 72 m/sn ve tam gazla açılıyor. Yardımlı modda Boşluk taklayı, Q ve E iki yönde tonoyu başlatıyor. Dokunmatik düğmeler uçuş kolunun üstünde. Manevra başlarken gaz, motor, flap, hız, yatış, yatış hızı, dikey hız ve yerden yükseklik kontrol ediliyor. Arka arkaya denemelerde kanatlar düz görünürken yatış hızının hâlâ 180°/sn’yi geçebildiği görüldü. Yeni manevra için bu hızın 25°/sn’ye düşmesi bekleniyor. T ile Gerçekçi moda geçince otomatik manevra sona eriyor.
+
+Yardımcı, JSBSim’in gövde açısal hızlarını 120 Hz’de izleyip dümen, kanatçık ve irtifa dümeni komutlarını veriyor. Stall, aşırı yük ve çarpışma kuralları korunuyor. Taklada ve Şimşek X’in manuel uçuşunda kamera, dikey geçişlerde yön açısının aniden değişmesinden etkilenmemek için gövde yönelimini kuaterniyonla takip ediyor. Yardımlı tonoda ufuk referansı korunuyor.
+
+640 m ve 72 m/sn ile başlayan düz zemin denemesinde tam gaz, sağ ok ve aşağı ok ile 7,55 saniyede 179,96° dönüş, 74,1° azami yatış ve 3,65 g tepe yükü ölçüldü. Aynı koşullarda taklanın tepe yükü 5,25 g, en düşük gösterge hızı 66,7 kt oldu. Manevra ve toparlanma boyunca ölçülen dönüş taklada 360,3°, sol tonoda −357,6°, sağ tonoda 358,4° oldu. Bu değerler oyun içi ölçümler. Gerçek bir uçağın performans verileri olarak kullanılmamalı.
+
+### Çizim ve doğrulama
+
+Apple M4 üzerinde Chromium/Metal ile aynı kısa kıyı, göl, dağ ve orman rotaları çalıştırıldı. Her hücre sırasıyla FPS, p95 kare süresi (ms), ortanca GPU süresi (ms) ve son karedeki çizim çağrısını gösteriyor.
+
+| Rota | Şimşek X masaüstü | Şimşek X telefon emülasyonu |
+|---|---|---|
+| Kıyı | 60,1 / 18,4 / 3,47 / 92 | 60,3 / 18,2 / 2,24 / 99 |
+| Göl | 60,3 / 18,2 / 3,18 / 95 | 60,1 / 18,2 / 2,16 / 96 |
+| Dağ | 60,3 / 18,0 / 3,22 / 88 | 60,0 / 18,4 / 2,18 / 89 |
+| Orman | 60,2 / 18,1 / 3,45 / 97 | 60,1 / 18,2 / 2,39 / 101 |
+| Kıyı, tasarruf | 30,3 / 35,2 / 1,70 / 83 | 30,2 / 35,4 / 1,80 / 89 |
+| Orman, tasarruf | 30,1 / 35,2 / 2,00 / 88 | 30,1 / 35,3 / 2,00 / 90 |
+
+3.4’teki C172 ölçümlerine göre dengeli kıyı uçuşunda masaüstü p95 süresi 17,7 ms’den 18,4 ms’ye geldi. Çizim çağrısı 92’de kaldı. Tüm rotalarda fizik 120–121 adım/sn. Testler kare hızı sınırlı ve kısa süreli. Telefon ölçümü aynı bilgisayarda emülasyonla yapıldı.
+
+ESLint, tip kontrolü, değişen kodun Prettier kontrolü, 89 Vitest testi, dokuz Playwright testi ve üretim derlemesi geçti. JSBSim’in mevcut `node:module` uyarısı devam ediyor. Üç model değiştirme çevriminde Şimşek X sahnesinde 66 geometri ve 19 doku sayıldı, WebGL hata kodu sıfır kaldı. Ters uçuşta duraklatma ve devam, iki yönde tono, kamera ve piste dönüş tarayıcıda doğrulandı. 568×320 ve 844×390 görünümlerinde uçak seçimi ve sağ tono kontrol edildi.
+
+Yerel Docker servisi yeniden derlendi ve sağlıklı çalışıyor. Çevrimdışı telefon emülasyonunda dört önizleme dahil oyun dosyaları servis çalışanından yüklendi. Kıyı turunda Şimşek X ile tam gaz başlangıcı ve dokunmatik sağ tono komutu, ardından Toros ST ile 31 ft’den 88 ft’ye kalkış doğrulandı. Yardım metni güncellendikten sonra Şimşek X tarayıcı testi tekrar geçti.
+
+Sonraki görsel adım 3.5 volumetrik bulutlar ve düşük maliyetli seçenek.
+
+## 2026-12-27 — Şimşek X’te basılı tutarak akrobasi
+
+Yardımlı modda Boşluk, Q, E ve üç otomatik manevra düğmesi kaldırıldı. Kısa girişler normal uçuş düzeltmesi olarak kalıyor. Tek başına ↓, ← veya → 0,3 saniye basılı tutulunca takla ya da tono başlıyor. Basılı tutmaya devam edince uçak tekrar dönebiliyor. Tuşu bırakınca Yardımlı mod düz uçuşa dönmeye çalışıyor. ↓ ile yan ok birlikte kullanıldığında keskin dönüş korunuyor. Telefonda aynı seçim kolun yönü ve ne kadar çekildiğiyle yapılıyor. Gerçekçi mod ve diğer uçakların kumandaları korundu.
+
+Kumanda, manevraya başlama koşullarını ilk girişte kontrol ediyor. Böylece kalkış sırasında basılı tutulan ↓, hız ve irtifa kazanınca beklenmedik bir taklaya dönüşmüyor. Yardımlı uçuşta yüksek hızda toparlarken irtifa dümeni sınırlandırılıyor. Uzun tonolarda kanatların konumuna göre dümen yönü değişiyor. Takla yarıda kesilince kamera dikey ve ters konumlarda uçağı izlemeyi sürdürüyor ve ufka yavaşça dönüyor.
+
+640 m irtifa, 72 m/sn ve tam gazla başlayan JSBSim denemesinde 11 saniyelik çekiş yaklaşık bir takla sürdü. 10 saniyelik kesintisiz sağ tonoda yaklaşık 4 m, solda 12 m irtifa kazanıldı. Taklanın tepesinde tuşu bırakınca, 60 Hz örneklemede kameranın tek karedeki en yüksek açı değişimi ilk denemedeki yaklaşık 27°’den 2°’nin altına indi. Hız ve irtifa manevra süresini etkiliyor. Arka arkaya yapılan taklalar özellikle yüksekte hız kaybettirebiliyor.
+
+ESLint, tip kontrolü, Prettier, 94 Vitest testi ve üretim derlemesi geçti. Docker servisi güncellendi ve sağlık kontrolünden geçti. Çevrimdışı Chromium telefon emülasyonunda Şimşek X ile sağ kolu yana çekip tutma, bırakma ve ardından Toros ST ile kalkış doğrulandı.
+
+Playwright turunda Şimşek X dahil sekiz test geçti. C172 testi pistte uçuşu ve frenlemeyi tamamladıktan sonra iki geliştirme dosyası için `net::ERR_ABORTED` kaydı nedeniyle ağ kontrolünde kaldı. Aynı test tek başına, kod değişikliği yapılmadan tekrar çalıştırıldı ve geçti.
+
+## 2026-12-27 — Şimşek X’te manevra sonrası salınım
+
+Yardımlı modda yatış komutu daha yavaş artıyor ve bırakınca daha çabuk sıfırlanıyor. Tono yarıda kesildiğinde keskin dönüş için sağlanan ek kaldırma komutla birlikte azalıyor. Büyük dikey hız hatalarında otomatik trim sabit kalıyor. Hızlı uçuşta burnu aşağı iten düzeltme sınırlandı. Gerçekçi mod ve diğer uçaklar değişmedi.
+
+640 m irtifada, 72 m/sn başlangıç hızı ve tam gazla dört saniye uçtuktan sonra bir saniyelik girişleri ayrı ayrı denedim. Bırakmayı izleyen beş saniyede ↓ ile en düşük burun açısı −4,5°’den −0,5°’ye, → ile en büyük yön sapması 24,4°’den 11,4°’ye geldi. Dik tırmanışta taklayı kesmek hâlâ ciddi hız kaybına ve uzun toparlanmaya yol açabiliyor.
+
+Prettier, ESLint, tip kontrolü, 97 Vitest testi ve üretim derlemesi geçti. Şimşek X dahil sekiz Playwright testi ilk turda geçti. C172 uçuşu tamamlandı fakat `MainAirport.ts` isteğinde `net::ERR_ABORTED` kaydı nedeniyle ağ kontrolü başarısız oldu. Aynı test tek başına tekrarlandığında geçti. Yerel Docker servisi güncellendi ve çevrimdışı dokunmatik uçuş testi geçti.
+
+## 2026-12-27 — Kıyı slalomu
+
+Ana pistin batısındaki kıyıda sekiz halkalı, yaklaşık 3,8 km uzunluğunda bir rota var. Pistteki hızlı başlangıç düğmesi mevcut uçağı kullanıyor. Duraklatma menüsünde dört uçaktan biri seçilebiliyor. Parkur havada, 110 m irtifada ve %75 gazla başlıyor. Şimşek X’te parkur sırasında Yardımlı modun basılı tutma hareketleri devre dışı. Serbest uçuşta aynı kumandalarla takla ve tono yapılabiliyor.
+
+Her halkanın düzlemi ile uçağın iki kare arasındaki yolunun kesişimi kontrol ediliyor. Uçağın merkezi açıklıktan geçerse halka sayılıyor. Kaçırılan halkalar kırmızı işaretleniyor, uçuş kesilmiyor. Sonuç sekiz saniye gösteriliyor. Bu sırada tekrar uçmak veya serbest uçuşa devam etmek mümkün. Aynı anda en fazla üç halka çiziliyor ve sonraki turlarda aynı geometri kullanılıyor. Yerel üretim paketinin gzip toplamı 794.167 bayttan 796.015 bayta çıktı.
+
+Dört uçakla JSBSim denemelerinde yalnızca sağ ve sol oklarla sekiz halka geçildi. Chromium’da C172 ile yön göstergesi takip edilerek 8/8 tamamlandı, tekrar uçuş ve piste dönüş doğrulandı. 568×320 ve 844×390 dokunmatik ekranlarda menü kontrol edildi. Yerel Docker servisi güncellendi. Çevrimdışı telefon emülasyonunda slalom, ilk halka, serbest uçuşa dönüş ve kalkış geçti. Dış sunucuya yayın yapılmadı.
+
+Prettier, ESLint, tip kontrolü, 104 Vitest testi ve üretim derlemesi geçti. Playwright turunda 10 testten 9’u geçti. C172 kalkış ve iniş senaryosu, geliştirme sunucusundaki Three.js isteğinin kesilmesi nedeniyle ağ kontrolünde kaldı. Tek başına tekrar çalıştırılınca geçti.

@@ -8,6 +8,7 @@ import {
 } from '@/airports/MainAirport';
 import { FIXED_STEP_DT } from '@/core/SimulationLoop';
 import { createDefaultControls } from '@/physics/FlightDynamics';
+import { jsbsimEulerToQuat } from '@/physics/jsbsim/coords';
 import { JsbsimFlightDynamics } from '@/physics/jsbsim/JsbsimFlightDynamics';
 import { clamp, DEG2RAD, KT_TO_MPS, RAD2DEG } from '@/utils/math';
 
@@ -130,6 +131,23 @@ describe('Landing gear spring-damper, braking, and nosewheel steering (Step 1.5)
     expect(fdm.getState().onGround).toBe(true);
     expect(fdm.getState().hardLanding).toBe(true);
     expect(fdm.getState().crashed).toBe(false);
+  });
+
+  it.each([-30, 30])('detects a wingtip strike before wheel contact at %i° bank', (bank) => {
+    fdm.reset({
+      position: { x: 0, y: 2.4, z: -100 },
+      orientation: jsbsimEulerToQuat(0, 0, bank * DEG2RAD, { x: 0, y: 0, z: 0, w: 1 }),
+      airspeed: 30,
+      onGround: false,
+    });
+    const controls = createDefaultControls();
+    // The low wing touches within 0.25 s while both main wheels are still clear.
+    for (let i = 0; i < 30; i++) fdm.step(FIXED_STEP_DT, controls, airfieldEnv);
+
+    const state = fdm.getState();
+    expect(state.onGround).toBe(false);
+    expect(state.altitudeAGL).toBeGreaterThan(2);
+    expect(state.crashed).toBe(true);
   });
 
   it('transfers weight onto nose strut under braking and reflects asphalt vs grass friction', () => {

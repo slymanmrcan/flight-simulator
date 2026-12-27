@@ -3,23 +3,24 @@
 ## 📍 KALDIĞIMIZ YER
 | | |
 |---|---|
-| **Şu anki faz** | Faz 1 — Oynanabilir temel |
-| **Son tamamlanan adım** | **1.5** Düz zemin + 1500 m pist, iniş takımı yay-sönüm, fren, burun tekerleği yönlendirme |
-| **Sıradaki adım** | **1.6** Geçici uçak modeli (prosedürel C172 veya indirilen GLB) + kontrol yüzeyi bağlama |
-| **Bekleyen (kullanıcı)** | Uçak modeli indirme (Sketchfab) — bloklamaz |
+| **Şu anki faz** | Faz 3 — Görsel kalite |
+| **Son tamamlanan adım** | **3.4 sonrası** Şimşek X ile yön tuşları ve uçuş koluyla akrobasi |
+| **Sıradaki adım** | **3.5** Volumetrik bulutlar ve düşük maliyetli seçenek |
+| **Bekleyen (kullanıcı)** | 3.5 için onay. Hazır GLB isteğe bağlı. Dört yerel uçak uçuşa hazır. |
+| **Çalıştırma** | [Docker Compose ve Vite komutları](README.md) |
 | **Son güncelleme** | 2026-12-27 |
 
 **Nasıl devam edilir:** Yeni oturumda "kaldığımız yerden devam" demen yeterli → bu tablo okunur, sıradaki adım yapılır, test edilir, tablo + `DEVELOPMENT_LOG.md` güncellenir, onayın beklenir.
 
 ### İlerleme
 ```
-Faz 0 Hazırlık        ████████░░ 5/6  (uçak modeli bekleniyor)
-Faz 1 Oynanabilir     █████░░░░░ 5/10
-Faz 2 Dünya           ░░░░░░░░░░ 0/9
-Faz 3 Görsel kalite   ░░░░░░░░░░ 0/7
+Faz 0 Hazırlık        ████████░░ 5/6  (harici GLB isteğe bağlı)
+Faz 1 Oynanabilir     ██████████ 10/10
+Faz 2 Dünya           ██████████ 9/9
+Faz 3 Görsel kalite   ██████░░░░ 4/7
 Faz 4 Sürükleyicilik  ░░░░░░░░░░ 0/7
 Faz 5 QA              ░░░░░░░░░░ 0/6
-TOPLAM                          10/45
+TOPLAM                          28/45
 ```
 
 ---
@@ -32,7 +33,7 @@ Kural: Her madde küçük, tek oturumda bitirilebilir ve sonunda oyun çalışı
 - [x] İhtiyaç & karar listesi → `docs/REQUIREMENTS_AND_DECISIONS.md`
 - [x] Görev listesi, geliştirme günlüğü, asset kredisi şablonu, test planı
 - [x] Kullanıcı onayı: açık kararlar (D1–D7)
-- [!] Uçak modeli indirme (Sketchfab, kullanıcı) — prosedürel fallback ile bloklamaz
+- [ ] İsteğe bağlı harici GLB. Yerel C172, Poyraz S, Toros ST ve Şimşek X ile uçuş için indirme gerekmiyor.
 - [x] `git init`, `.gitignore`
 
 ## Faz 1 — Oynanabilir temel
@@ -41,28 +42,51 @@ Kural: Her madde küçük, tek oturumda bitirilebilir ve sonunda oyun çalışı
 - [x] 1.3 JSBSim wasm spike (zaman kutulu) → karar D1
 - [x] 1.4 FDM implementasyonu (JSBSim veya 6-DOF) + birim testleri (kalkış hızı, süzülme, stall)
 - [x] 1.5 Düz zemin + 1500 m pist, iniş takımı yay-sönüm, fren, burun tekerleği yönlendirme
-- [ ] 1.6 Geçici uçak modeli (prosedürel C172 veya indirilen GLB) + kontrol yüzeyi bağlama
-- [ ] 1.7 Klavye girişi (yumuşatmalı), ASSISTED/REALISTIC
-- [ ] 1.8 Takip kamerası (yay tabanlı)
-- [ ] 1.9 Temel HUD (IAS, ALT, VS, HDG, RPM, gaz, flap) + F3 paneli
-- [ ] 1.10 Playwright kurulum + duman testi + kalkış/iniş senaryosu ✅ Faz 1 kabul
+- [x] 1.6 Prosedürel C172 (TC-ALT) + kontrol yüzeyi bağlama
+- [x] 1.7 Klavye girişi (yumuşatmalı), ASSISTED/REALISTIC
+- [x] 1.8 Takip kamerası (yay tabanlı)
+- [x] 1.9 Temel HUD (IAS, ALT, VS, HDG, RPM, gaz, flap) + F3 paneli
+- [x] 1.10 Playwright kurulum + duman testi + kalkış/iniş senaryosu ✅ Faz 1 kabul
 
 ## Faz 2 — Dünya
-- [ ] 2.1 Deterministik yükseklik fonksiyonu (fraktal + ridged + warp) — worker'da bake
-- [ ] 2.2 Hidrolik erozyon (offline/worker) + kıyı/ada maskesi
-- [ ] 2.3 Chunk + quadtree LOD + dikiş (skirt/morph) + frustum culling
-- [ ] 2.4 Arazi zemin sorgusu = render kaynağı; çarpışma/kaza tespiti
-- [ ] 2.5 Havalimanı düzleştirme (ana + ikincil + dağ pisti), pist işaretleri
-- [ ] 2.6 Biyom haritası: orman, tarla, kum, kaya, kar
-- [ ] 2.7 Instanced ağaçlar (LOD + impostor)
-- [ ] 2.8 Nehir/göl, yollar (spline), köyler, kasaba, landmark'lar
-- [ ] 2.9 Basit okyanus düzlemi (Faz 3'te shader)
+
+P ile açılan menüden ana meydanı, adayı veya yaylayı seç. Uçuşa havada başlamak için Kıyı turu, Göl vadisi veya Zirveler seçeneklerini kullan. R son seçilen piste döndürür. F3 panelinde çizim istatistikleri ve yerden yükseklik bulunur.
+
+- [x] 2.1 Deterministik yükseklik fonksiyonu (fraktal + ridged + warp) — worker'da bake
+- [x] 2.2 Hidrolik erozyon (offline/worker) + kıyı/ada maskesi
+- [x] 2.3 Chunk + quadtree LOD + dikiş (skirt/morph) + frustum culling
+- [x] 2.4 Arazi zemin sorgusu = render kaynağı; çarpışma/kaza tespiti
+- [x] 2.5 Havalimanı düzleştirme (ana + ikincil + dağ pisti), pist işaretleri
+- [x] 2.6 Biyom haritası: orman, tarla, kum, kaya, kar
+- [x] 2.7 Instanced ağaçlar (LOD + impostor)
+- [x] 2.8 Nehir/göl, yollar (spline), köyler, kasaba, landmark'lar
+- [x] 2.9 Basit okyanus düzlemi (Faz 3'te shader)
+
+### Uçak seçimi
+
+Masaüstünde sol üstteki uçak adına tıkla veya P tuşuna bas. Telefonda duraklatma düğmesine dokun. **Yeni uçuş** altında uçak seçip bir meydana veya hava rotasına bas. **Devam et** mevcut uçuşu sürdürür. **Piste dön** seçtiğin uçakla son meydana döner. Uçuş sırasında R etkin uçağı aynı meydana getirir.
+
+| Uçak | Özellik | Yardımlı modda burnu kaldır |
+|---|---|---|
+| C172 · TC-ALT | Üstten kanatlı eğitim uçağı | 55 kt |
+| Poyraz S · TC-POY | Alçak kanat, iki koltuk, sportif uçuş | 55 kt |
+| Toros ST · TC-TOR | Geniş kanat, büyük lastik, kısa pist | 50 kt |
+| Şimşek X · TC-SMX | Kısa kanat, akrobasi ve keskin dönüş | 55 kt |
+
+**Akrobasi için** P → Şimşek X → Kıyı turu’nu seç. Yardımlı modda küçük düzeltmeler için kısa bas. Takla için ↓, sol tono için ←, sağ tono için → tuşunu basılı tut. Tuşu bıraktığında uçak toparlamaya başlar. ↓ ile bir yan oka birlikte basmak keskin dönüş yaptırır. Telefonda kolu tam aşağı veya tam yana çekip tut. Çapraz aşağı çekmek dönüşü daraltır.
+
+Akrobasiye düz uçuşta, yerden en az 100 m yüksekte ve en az 115 kt hızda başla. Motor çalışır, gaz en az %70 ve flaplar kapalı olmalı. Kalkıştan beri ↓ basılıysa düz uçuşa geçip tuşa tekrar bas. T ile Gerçekçi moda geçtiğinde kumandaları doğrudan yönetirsin.
+
+**Dar dönüşü denemek için** Poyraz S ile Kıyı turu’nu aç. Yardımlı modda flapları kapalı tut. ← veya → ile yatış yap, dönüşü daraltmak için aynı anda ↓ tuşunu basılı tut. Telefonda kolu çapraz aşağı çek. Düşük hızda ve yere yakınken ek yatış azalır. Kumandayı bırakınca uçak kanatlarını düzeltir.
 
 ## Faz 3 — Görsel kalite
-- [ ] 3.1 Renk yönetimi, HDR, tonemap, post-fx zinciri (postprocessing)
-- [ ] 3.2 Atmosfer (takram) + güneş konumu + gün döngüsü
-- [ ] 3.3 CSM gölgeler + kontakt gölge
-- [ ] 3.4 Arazi PBR malzemeleri (yükseklik/eğim blend, triplanar, detail normal, anti-tiling)
+
+Her adımda aynı rotalarda FPS ve p95 kare süresini önceki sürümle karşılaştır. Desteklenen cihazlarda GPU süresini de ölç. Sonuçları `DEVELOPMENT_LOG.md` dosyasına yaz ve sonraki adım için onay bekle.
+
+- [x] 3.1 Renk yönetimi, HDR, tonemap, post-fx zinciri (Three.js OutputPass)
+- [x] 3.2 Atmosfer + güneş konumu + gün döngüsü. Takram değerlendirildi, indirme boyutu için sahnenin kendi Rayleigh ve Mie hesabı kullanıldı.
+- [x] 3.3 İki kademeli CSM, yakın ağaç gölgeleri ve uçak temas gölgesi
+- [x] 3.4 Arazi PBR malzemeleri (yükseklik/eğim blend, triplanar, detail normal, anti-tiling)
 - [ ] 3.5 Volumetrik bulutlar + fallback
 - [ ] 3.6 Okyanus shader (Gerstner, Fresnel, glint, köpük, derinlik rengi)
 - [ ] 3.7 Bloom, AA (SMAA/TAA), hafif grading

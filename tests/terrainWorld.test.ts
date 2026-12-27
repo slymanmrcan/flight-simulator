@@ -1,0 +1,127 @@
+import { beforeAll, expect, it, vi } from 'vitest';
+import { fleet, type AircraftId } from '@/aircraft/fleet';
+import { aircraftModel } from '@/aircraft/c172/c172Model';
+import { getRunwayThresholdSpawn } from '@/airports/MainAirport';
+import { WORLD_RUNWAYS } from '@/airports/WorldRunways';
+import { FlightControls } from '@/controls/FlightControls';
+import { SimulationLoop } from '@/core/SimulationLoop';
+import { gates, Slalom, SLALOM_START, turnHint } from '@/environment/Slalom';
+import { JsbsimFlightDynamics } from '@/physics/jsbsim/JsbsimFlightDynamics';
+import { TerrainEnvironment } from '@/terrain/TerrainEnvironment';
+import { createSettlements, isApron } from '@/terrain/Settlements';
+import { MPS_TO_KT } from '@/utils/math';
+import { generateTerrain } from '@/terrain/generateTerrain';
+import { paintTerrain } from '@/terrain/paintTerrain';
+import { Biome, sample, STRIDE, type BakedTerrain } from '@/terrain/terrainData';
+
+let data: BakedTerrain;
+let environment: TerrainEnvironment;
+beforeAll(() => {
+  const terrain = generateTerrain(172);
+  data = { ...terrain, ...paintTerrain(terrain), timings: {} };
+  environment = new TerrainEnvironment(data, createSettlements(data).obstacles, isApron);
+});
+
+it('paints all five biomes, an open field at departure and depths below the shore', () => {
+  const { colors, biomes, depth } = data;
+  const counts = [0, 0, 0, 0, 0];
+  for (let i = 0; i < biomes.length; i++) if (data.heights[i] >= data.water[i]) counts[biomes[i]]++;
+  for (const count of counts) expect(count).toBeGreaterThan(100);
+  expect(biomes[Math.floor((STRIDE * STRIDE) / 2)]).toBe(Biome.Field);
+  expect(colors.length).toBe(STRIDE * STRIDE * 4);
+  // Linear RGBA weights keep rock, sand/snow and crops distinguishable after filtering.
+  expect(colors[biomes.indexOf(Biome.Rock) * 4]).toBeGreaterThanOrEqual(127);
+  expect(colors[biomes.indexOf(Biome.Sand) * 4 + 2]).toBeLessThan(64);
+  expect(colors[biomes.indexOf(Biome.Snow) * 4 + 2]).toBeGreaterThan(190);
+  expect(colors[biomes.indexOf(Biome.Field) * 4 + 3]).toBeGreaterThanOrEqual(127);
+  expect(depth[0]).toBe(255);
+  expect(sample(data.water, 8200, 4400)).toBeGreaterThan(sample(data.heights, 8200, 4400));
+});
+
+it('matches the apron, a lighthouse, lake and open sea to the actual world', () => {
+  expect(environment.groundAt(28, -80).surface).toBe('asphalt');
+  const beacon = environment.groundAt(-268, -1625);
+  expect(beacon.height).toBeGreaterThan(sample(data.heights, -268, -1625) + 30);
+  expect(environment.groundAt(8200, 4400)).toMatchObject({ surface: 'water', height: 115 });
+  expect(environment.groundAt(-800, -1100)).toMatchObject({ surface: 'water', height: 0 });
+});
+
+const departures = (Object.keys(fleet) as AircraftId[]).flatMap((id) =>
+  WORLD_RUNWAYS.map((runway) => ({ id, runway })),
+);
+
+it.each(Object.keys(fleet) as AircraftId[])(
+  '%s can clear the coastal slalom with just the two arrow keys',
+  async (id) => {
+    const init = { position: SLALOM_START, airspeed: 51, throttle: 0.75 };
+    const fdm = await JsbsimFlightDynamics.create(init, { environment, model: aircraftModel(id) });
+    const sim = new SimulationLoop(fdm, { environment });
+    const course = new Slalom();
+    vi.stubGlobal('window', new EventTarget());
+    const controls = new FlightControls();
+    try {
+      controls.setAircraft(id);
+      controls.reset(init);
+      controls.allowManeuvers = false;
+      course.start();
+      const s = sim.getPhysicsState();
+      // Follow the displayed guidance four times a second, without changing pitch or power.
+      for (let i = 0; i < 100 * 30 && course.target && !s.crashed; i++) {
+        if (i % 15 === 0 || i % 15 === 8) {
+          const g = course.target;
+          const turn = turnHint(g.x - s.position.x, s.position.z - g.z, s.heading);
+          for (const code of ['ArrowLeft', 'ArrowRight']) {
+            const held = turn === (code === 'ArrowLeft' ? -1 : 1);
+            window.dispatchEvent(Object.assign(new Event(held ? 'keydown' : 'keyup'), { code }));
+          }
+        }
+        sim.update(1 / 30, controls.update);
+        course.update(s.position, sim.stats.simTime);
+      }
+      expect(s.crashed).toBe(false);
+      expect(course.results).toEqual(gates.map(() => true));
+    } finally {
+      controls.dispose();
+      vi.unstubAllGlobals();
+      fdm.dispose();
+    }
+  },
+);
+
+it.each(departures)(
+  '$id rotates before the end of $runway.id and clears its departure path',
+  async ({ id, runway }) => {
+    const model = aircraftModel(id);
+    const init = getRunwayThresholdSpawn(runway, model.staticGroundCgHeightM);
+    const fdm = await JsbsimFlightDynamics.create(init, { environment, model });
+    const sim = new SimulationLoop(fdm, { environment });
+    vi.stubGlobal('window', new EventTarget());
+    const controls = new FlightControls();
+    controls.setAircraft(id);
+    try {
+      window.dispatchEvent(Object.assign(new Event('keydown'), { code: 'KeyW' }));
+      let rotate = false,
+        liftoff = Infinity;
+      for (let i = 0; i < 60 * 60; i++) {
+        sim.update(1 / 60, controls.update);
+        const s = sim.getPhysicsState();
+        if (!rotate && s.ias * MPS_TO_KT >= fleet[id].rotateKt) {
+          window.dispatchEvent(Object.assign(new Event('keydown'), { code: 'ArrowDown' }));
+          rotate = true;
+        }
+        if (!s.onGround && s.altitudeAGL > 2 && !Number.isFinite(liftoff)) {
+          liftoff = 25 + Math.hypot(s.position.x - init.position.x, s.position.z - init.position.z);
+        }
+        if (s.crashed) break;
+      }
+      const s = sim.getPhysicsState();
+      expect(s.crashed).toBe(false);
+      expect(liftoff).toBeLessThan(runway.lengthM);
+      expect(s.altitudeAGL).toBeGreaterThan(30);
+    } finally {
+      controls.dispose();
+      vi.unstubAllGlobals();
+      fdm.dispose();
+    }
+  },
+);

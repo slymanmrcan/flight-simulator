@@ -269,6 +269,16 @@ export class JsbsimFlightDynamics implements FlightDynamics {
 
     this.syncStateFromSdk(postGround.height, postGround.surface, true);
 
+    // JSBSim sees a horizontal plane at the CG. On a hillside the horizontal
+    // velocity can drive the aircraft into the slope even at zero sink rate.
+    if (this.state.altitudeAGL <= this.model.staticGroundCgHeightM + 0.1) {
+      const n = postGround.normal;
+      const v = this.state.velocity;
+      if (n.y < 0.999 && v.x * n.x + prevVerticalSpeed * n.y + v.z * n.z < -CRASH_MAX_SINK_MPS) {
+        this.state.crashed = true;
+      }
+    }
+
     // Touchdown sink-rate classification when transitioning from airborne to wheel contact.
     if (!prevOnGround && this.state.onGround) {
       if (prevVerticalSpeed < -CRASH_MAX_SINK_MPS) {
@@ -490,8 +500,8 @@ export class JsbsimFlightDynamics implements FlightDynamics {
         (Math.abs(phi) > CRASH_MAX_GROUND_BANK_RAD || Math.abs(theta) > CRASH_MAX_GROUND_PITCH_RAD);
       const highSpeedWingtipStrike =
         s.tas > 12.0 &&
-        (sdk.getPropertyValue('gear/unit[4]/WOW') > 0.5 ||
-          sdk.getPropertyValue('gear/unit[5]/WOW') > 0.5);
+        (sdk.getPropertyValue('contact/unit[4]/WOW') > 0.5 ||
+          sdk.getPropertyValue('contact/unit[5]/WOW') > 0.5);
 
       if (
         hitTerrain ||

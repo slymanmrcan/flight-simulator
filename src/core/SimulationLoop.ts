@@ -121,6 +121,13 @@ export class SimulationLoop {
 
   reset(init: FlightInitState): void {
     this.fdm.reset(init);
+    this.setControls({
+      ...createDefaultControls(),
+      throttle: init.throttle ?? 0,
+      flaps: init.flaps ?? 0,
+      pitchTrim: init.pitchTrim ?? 0,
+      engineRunning: init.engineRunning ?? true,
+    });
     this.accumulator = 0;
     this.stats.simTime = 0;
     this.stats.stepsLastFrame = 0;
@@ -132,9 +139,13 @@ export class SimulationLoop {
 
   /**
    * Advance the simulation accumulator by `frameDt` (seconds) and return the
-   * interpolated state for the current render instant.
+   * interpolated state for the current render instant. When provided, sample
+   * controls from the latest physics state before each fixed step.
    */
-  update(frameDt: number): Readonly<FlightState> {
+  update(
+    frameDt: number,
+    sampleControls?: (dt: number, state: Readonly<FlightState>) => Readonly<ControlInputs>,
+  ): Readonly<FlightState> {
     if (this.paused || frameDt <= 0) {
       this.stats.stepsLastFrame = 0;
       return this.renderState;
@@ -147,6 +158,7 @@ export class SimulationLoop {
       // Snapshot previous tick immediately before stepping so 0-step frames
       // (e.g. 240 Hz display vs 120 Hz physics) preserve their interpolation endpoints.
       copyFlightState(this.currState, this.prevState);
+      if (sampleControls) this.setControls(sampleControls(this.fixedDt, this.currState));
       this.fdm.step(this.fixedDt, this.controls, this.env);
       copyFlightState(this.fdm.getState(), this.currState);
 

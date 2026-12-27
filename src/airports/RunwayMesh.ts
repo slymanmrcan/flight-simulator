@@ -1,9 +1,14 @@
 import {
+  BoxGeometry,
   CanvasTexture,
+  Color,
   Group,
+  InstancedMesh,
   LinearMipmapLinearFilter,
   LinearFilter,
+  Matrix4,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
   SRGBColorSpace,
@@ -25,8 +30,8 @@ function mulberry32(seed: number): () => number {
 }
 
 function buildRunwayCanvasTexture(runway: RunwayDefinition, maxAnisotropy: number): CanvasTexture {
-  const texW = 512;
-  const texH = 4096;
+  const texW = runway.lengthM < 1000 ? 256 : 512;
+  const texH = texW * 8;
   const canvas = document.createElement('canvas');
   canvas.width = texW;
   canvas.height = texH;
@@ -50,7 +55,8 @@ function buildRunwayCanvasTexture(runway: RunwayDefinition, maxAnisotropy: numbe
   }
 
   // Asphalt aggregate speckle & tar expansion joints.
-  for (let i = 0; i < 18000; i++) {
+  const speckles = Math.round((texW * texH * 18000) / (512 * 4096));
+  for (let i = 0; i < speckles; i++) {
     const x = rng() * texW;
     const y = rng() * texH;
     const bright = rng() > 0.5;
@@ -102,12 +108,13 @@ function buildRunwayCanvasTexture(runway: RunwayDefinition, maxAnisotropy: numbe
     ctx.fillStyle = '#dcdad2';
     ctx.fillRect(edgeInsetPx, yAtMetersFromEnd(6, 1.8), texW - 2 * edgeInsetPx, 1.8 * pxPerMeterY);
 
-    // 8 "piano key" threshold stripes (30 m long x 1.5 m wide) for a 30 m wide ICAO Code-3 runway.
+    // Keep the threshold stripes inside the edge lines on the narrower strips.
     const keyOffsetsM = [-11.2, -8.4, -5.6, -2.8, 2.8, 5.6, 8.4, 11.2];
     const keyW = 1.45 * pxPerMeterX;
     const keyH = 28 * pxPerMeterY;
     const keyY = yAtMetersFromEnd(11, 28);
     for (const offM of keyOffsetsM) {
+      if (Math.abs(offM) + 2.25 > runway.widthM / 2) continue;
       const cx = texW * 0.5 + offM * pxPerMeterX;
       ctx.fillRect(cx - keyW * 0.5, keyY, keyW, keyH);
     }
@@ -117,7 +124,7 @@ function buildRunwayCanvasTexture(runway: RunwayDefinition, maxAnisotropy: numbe
     const textCenterY = texH - 74 * pxPerMeterY;
     ctx.translate(texW * 0.5, textCenterY);
     // Stretch vertically so digits maintain proper aviation foreshortened aspect ratio from cockpit view.
-    ctx.scale(1.0, 2.35);
+    ctx.scale(1.0, 0.74);
     ctx.fillStyle = '#dcdad2';
     ctx.font = `700 ${Math.round(5.6 * pxPerMeterX)}px ui-sans-serif, system-ui, -apple-system, sans-serif`;
     ctx.textAlign = 'center';
@@ -125,22 +132,22 @@ function buildRunwayCanvasTexture(runway: RunwayDefinition, maxAnisotropy: numbe
     ctx.fillText(designator, 0, 0);
     ctx.restore();
 
-    // Touchdown zone pairs at 150 m and 225 m + heavy aiming point blocks at 300 m.
-    const tdzY1 = yAtMetersFromEnd(150, 22.5);
-    const tdzY2 = yAtMetersFromEnd(225, 22.5);
-    for (const y of [tdzY1, tdzY2]) {
+    // Move the aiming points nearer each threshold on the short island and mountain strips.
+    const aimStart = runway.lengthM < 800 ? 150 : runway.lengthM < 1200 ? 225 : 285;
+    for (let m = 150; m < aimStart; m += 75) {
+      const y = yAtMetersFromEnd(m, 22.5);
       for (const side of [-1, 1]) {
         const bx = texW * 0.5 + side * 6.5 * pxPerMeterX;
         ctx.fillRect(bx - 0.9 * pxPerMeterX, y, 1.8 * pxPerMeterX, 22.5 * pxPerMeterY);
       }
     }
 
-    // Aiming point ("1000 ft markers" at 300 m): 45 m x 4.5 m blocks on either side of centerline.
-    const aimY = yAtMetersFromEnd(285, 45);
+    const aimY = yAtMetersFromEnd(aimStart, 45);
     const aimW = 4.2 * pxPerMeterX;
     const aimH = 45 * pxPerMeterY;
+    const offsetM = Math.min(7.8, runway.widthM / 2 - 4.5);
     for (const side of [-1, 1]) {
-      const cx = texW * 0.5 + side * 7.8 * pxPerMeterX;
+      const cx = texW * 0.5 + side * offsetM * pxPerMeterX;
       ctx.fillRect(cx - aimW * 0.5, aimY, aimW, aimH);
     }
 
@@ -172,9 +179,13 @@ function buildRunwayCanvasTexture(runway: RunwayDefinition, maxAnisotropy: numbe
 
 /**
  * Builds the 3D paved runway assembly (compacted gravel/dirt shoulder pad + marked
- * 1500 m asphalt strip) positioned strictly from `RunwayDefinition`.
+ * asphalt strip) positioned strictly from `RunwayDefinition`.
  */
-export function createRunwayMesh(runway: RunwayDefinition, maxAnisotropy = 8): Group {
+export function createRunwayMesh(
+  runway: RunwayDefinition,
+  maxAnisotropy = 8,
+  daylight = { value: 1 },
+): Group {
   const group = new Group();
   group.name = runway.id;
   group.position.set(runway.center.x, runway.center.y, runway.center.z);
@@ -194,6 +205,8 @@ export function createRunwayMesh(runway: RunwayDefinition, maxAnisotropy = 8): G
     polygonOffsetUnits: -1,
   });
   const shoulderMesh = new Mesh(shoulderGeo, shoulderMat);
+  shoulderMesh.receiveShadow = true;
+  shoulderMesh.renderOrder = 2;
   shoulderMesh.rotation.x = -Math.PI / 2;
   shoulderMesh.position.y = 0.012;
   group.add(shoulderMesh);
@@ -210,9 +223,40 @@ export function createRunwayMesh(runway: RunwayDefinition, maxAnisotropy = 8): G
     polygonOffsetUnits: -2,
   });
   const asphaltMesh = new Mesh(asphaltGeo, asphaltMat);
+  asphaltMesh.receiveShadow = true;
+  asphaltMesh.renderOrder = 1;
   asphaltMesh.rotation.x = -Math.PI / 2;
   asphaltMesh.position.y = 0.024;
   group.add(asphaltMesh);
 
+  // Flush edge lights give height and speed cues on final approach.
+  const count = Math.ceil(runway.lengthM / 50);
+  const lights = new InstancedMesh(
+    new BoxGeometry(0.24, 0.08, 0.24),
+    new MeshBasicMaterial({ color: new Color(0xffe0a0).multiplyScalar(3) }),
+    count * 2,
+  );
+  // Keep distant lamps roughly two pixels wide at night without a separate pass.
+  lights.material.onBeforeCompile = (shader) => {
+    shader.uniforms.daylight = daylight;
+    shader.vertexShader =
+      'uniform float daylight;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+       float d=length((modelViewMatrix*instanceMatrix)[3].xyz);
+       float glow=min(2.4,d*.0018)*(1.-daylight);
+       transformed.xz*=1.+glow/.24;
+       transformed.y+=glow*(position.y/.08+.5);`,
+      );
+  };
+  const matrix = new Matrix4();
+  for (let i = 0; i < count; i++) {
+    const z = ((i + 0.5) / count - 0.5) * runway.lengthM;
+    const x = runway.widthM / 2 + 0.35;
+    lights.setMatrixAt(i * 2, matrix.makeTranslation(x, 0.05, z));
+    lights.setMatrixAt(i * 2 + 1, matrix.makeTranslation(-x, 0.05, z));
+  }
+  group.add(lights);
   return group;
 }
