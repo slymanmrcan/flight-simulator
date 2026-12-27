@@ -160,9 +160,11 @@ try {
   await measure('slalom');
   const coast = { x: -1300, y: 640, z: 1200 };
   const forest = { x: 10200, y: 690, z: -3600 };
+  const sea = { x: -1700, y: 45, z: 550 };
   if (mobile) {
     await measure('eco', coast, 0.53);
     await measure('eco-forest', forest);
+    if (args.includes('--sea')) await measure('eco-sea', sea, -1.35);
     await page.keyboard.press('p');
     await page.getByRole('switch').tap();
     await page.keyboard.press('p');
@@ -175,6 +177,10 @@ try {
   await measure('lake', { x: 6200, y: 1100, z: 5600 }, 0.65);
   await measure('ridge', { x: 2500, y: 1750, z: -3800 }, 0.29);
   await measure('forest', forest);
+  if (args.includes('--sea')) {
+    await measure('sea', sea, -1.35);
+    await measure('surf', { x: -535, y: 85, z: 980 }, 0.18);
+  }
   if (args.includes('--clouds')) {
     await measure('in-cloud', { x: 1450, y: 2040, z: -3500 });
     await measure('above-cloud', { ...coast, y: 3420 }, 0.53);
@@ -185,6 +191,7 @@ try {
     await page.keyboard.press('p');
     await measure('eco-forest', forest);
     await measure('eco', coast, 0.53);
+    if (args.includes('--sea')) await measure('eco-sea', sea, -1.35);
   }
   console.table(rows);
 } finally {

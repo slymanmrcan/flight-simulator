@@ -1,4 +1,4 @@
-import { Matrix4, PerspectiveCamera, Raycaster, Texture, Vector3 } from 'three';
+import { Matrix4, type Mesh, PerspectiveCamera, Raycaster, Texture, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { createClouds } from '@/environment/Clouds';
 import { cloudNoise } from '@/environment/cloudNoise';
@@ -15,18 +15,19 @@ const data: BakedTerrain = {
   biomes: new Uint8Array(),
   timings: {},
 };
+const { uniforms } = createDaylight();
+const clouds = createClouds(uniforms, cloudNoise(172)).uniforms;
 
 it('culls unseen tiles, keeps near triangles at native scale and reuses instance uploads', () => {
   const camera = new PerspectiveCamera(46, 1.6, 0.8, 60000);
   camera.position.set(10, 420, 20);
   camera.lookAt(0, 0, -1200);
-  const { uniforms } = createDaylight();
   const { mesh, update } = createTerrainMesh(
     data,
     new Texture(),
     new Texture(),
     uniforms.sun,
-    createClouds(uniforms, cloudNoise(172)).uniforms,
+    clouds,
   );
   update(camera, false);
   const count = mesh.count;
@@ -49,13 +50,36 @@ it('culls unseen tiles, keeps near triangles at native scale and reuses instance
   expect(mesh.count).toBe(0);
 });
 
+it('anchors the ocean grid to whole cells and reuses the flat mesh at altitude or in eco mode', () => {
+  const { root, update } = createWater(data, new Texture(), uniforms, clouds);
+  const ocean = root.getObjectByName('Ocean') as Mesh;
+  const camera = new Vector3(0, 20, 0);
+  update(camera, 0, false);
+  const grid = ocean.geometry;
+  const triangles = grid.index!.count / 3;
+  expect(triangles).toBeLessThan(20000);
+  update(camera.set(1, 20, -1), 0.1, false);
+  expect(ocean.position.lengthSq()).toBe(0);
+  update(camera.set(2, 20, -2), 0.1, false);
+  expect(ocean.position.toArray()).toEqual([3, 0, -3]);
+  expect(ocean.geometry).toBe(grid);
+  update(camera, 0, true);
+  const flat = ocean.geometry;
+  expect(flat.index!.count / 3).toBe(512);
+  expect(triangles).toBeGreaterThan(flat.index!.count / 3);
+  update(camera.setY(500), 0, false);
+  expect(ocean.geometry).toBe(flat);
+  update(camera.setY(20), 0, false);
+  expect(ocean.geometry).toBe(grid);
+});
+
 it('preserves the river level across merged water quads and shoreline transitions', () => {
   const base = (STRIDE + 1) * (HALF / STEP);
   for (let z = 0; z <= 10; z++) {
     data.water[base + z * STRIDE] = 20;
     data.water[base + z * STRIDE + 1] = 21;
   }
-  const { root } = createWater(data, new Texture(), createDaylight().uniforms);
+  const { root } = createWater(data, new Texture(), uniforms, clouds);
   for (const [x, z] of [
     [8, 200],
     [36, 114],

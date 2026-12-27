@@ -125,7 +125,9 @@ test('Kamera, flap, duraklatma ve tam gazdan sıfırlama', async ({ page }) => {
 
 test.describe('Çizim yükü', () => {
   test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
-  test('Deniz sabit güneşte hareket eder ve sıfır zaman adımında sabit kalır', async ({ page }) => {
+  test('Alçakta dalgalar yüzeyi değiştirir, sabit güneşte ilerler ve duraklatmada durur', async ({
+    page,
+  }) => {
     await page.goto('/');
     await page.waitForFunction(() => window.__ALTITUDE__?.sim.stats.simTime > 0.5);
     await page.keyboard.press('p');
@@ -135,33 +137,42 @@ test.describe('Çizim yükü', () => {
       const { camera, renderer } = engine;
       const gl = renderer.getContext();
       // Hold the view over open water. Only advance the environment, leaving the pilot paused.
-      camera.position.set(-1400, 90, 200);
-      camera.lookAt(-1600, 0, 200);
-      const water = (dt) => {
-        world.follow(camera.position, camera, false, dt);
+      camera.position.set(-1400, 20, 200);
+      camera.lookAt(-1440, 0, 200);
+      const pixelsAtSea = () => {
         engine.draw();
-        const pixels = new Uint8Array(16 * 16 * 4);
+        const pixels = new Uint8Array(128 * 64 * 4);
         gl.readPixels(
-          gl.drawingBufferWidth / 2,
-          gl.drawingBufferHeight / 2,
-          16,
-          16,
+          gl.drawingBufferWidth / 2 - 64,
+          gl.drawingBufferHeight / 2 - 32,
+          128,
+          64,
           gl.RGBA,
           gl.UNSIGNED_BYTE,
           pixels,
         );
         return pixels;
       };
-      const start = water(0);
-      const still = water(0);
-      const moved = water(0.5);
+      const ocean = world.water.getObjectByName('Ocean');
+      world.follow(camera.position, camera, true, 0);
+      const flat = ocean.geometry;
+      world.follow(camera.position, camera, false, 0);
+      const start = pixelsAtSea();
+      world.follow(camera.position, camera, false, 0);
+      const still = pixelsAtSea();
+      // Keep the shader, lighting and simulation time identical. Only swap the grid.
+      ocean.geometry = flat;
+      const level = pixelsAtSea();
+      world.follow(camera.position, camera, false, 0.5);
+      const moved = pixelsAtSea();
       return {
+        displaced: start.some((value, i) => Math.abs(value - level[i]) > 2),
         paused: start.every((value, i) => value === still[i]),
         moving: start.some((value, i) => Math.abs(value - moved[i]) > 2),
         error: gl.getError(),
       };
     });
-    expect(samples).toEqual({ paused: true, moving: true, error: 0 });
+    expect(samples).toEqual({ displaced: true, paused: true, moving: true, error: 0 });
   });
 
   test('Bulutlar katmanın altından ve üstünden görünür, duraklatmada sabit kalır', async ({

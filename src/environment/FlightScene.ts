@@ -133,7 +133,7 @@ export function createFlightScene(scene: Scene, maxAnisotropy: number, data: Wor
   const ground = createTerrainMesh(data, fields, detail, uniforms.sun, clouds.uniforms);
   timings.terrainMesh = performance.now() - start;
   start = performance.now();
-  const water = createWater(data, detail, uniforms);
+  const water = createWater(data, detail, uniforms, clouds.uniforms);
   timings.waterMesh = performance.now() - start;
   start = performance.now();
   const settlements = createSettlements(data, uniforms.daylight);
@@ -168,7 +168,7 @@ export function createFlightScene(scene: Scene, maxAnisotropy: number, data: Wor
     follow(position: Readonly<Vec3>, camera: PerspectiveCamera, eco: boolean, dt: number) {
       ground.update(camera, eco);
       if (forests.root.visible) forests.update(position, eco);
-      water.update(position, dt);
+      water.update(camera.position, dt, eco);
       time.update(dt);
       clouds.update(dt);
     },

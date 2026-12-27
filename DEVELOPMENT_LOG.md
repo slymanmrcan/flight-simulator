@@ -512,3 +512,32 @@ Dengeli moddaki beş ortak rotanın ortanca GPU sürelerinin ortalaması 3,52 ms
 Aynı M4 üzerinde 844 × 390 dokunmatik Chromium emülasyonunda dengeli modda kıyı, göl, dağ ve orman 60,2–60,3 FPS'den 60,1–60,2 FPS'ye, p95 aralığı 17,7–18,1 ms'den 17,7–18,3 ms'ye geldi. GPU medyanları 2,25–2,60 ms ve 2,36–2,76 ms idi. Bulut içinde 60,2 FPS, üstünde 60,1 FPS görüldü. Tasarrufta slalom, kıyı ve orman 30,1–30,3 FPS verdi. Fizik her iki ekranda da yaklaşık 120 Hz'de kaldı. Fiziksel telefon ölçümü yapılmadı.
 
 Prettier, ESLint, TypeScript kontrolü, 106 Vitest testi, üretim derlemesi ve 12 Playwright senaryosu geçti. Yerel Docker sürümünde F3 panelinde 3B bulutlar görüldü. Çevrimdışı dokunmatik emülasyonda slalom, uçak değişimi, tono ve Toros ST ile kalkış geçti. Sekiz sahnenin önceki ve yeni görüntüleri yerel `screenshots/clouds/comparison.html` dosyasında karşılaştırılabilir. Bu dosya Git dışında tutuluyor.
+
+## 2026-12-28 — 3.6 Deniz yüzeyi
+
+Dengeli modda dört farklı yönden gelen Gerstner dalgaları yakındaki deniz yüzeyini yatay ve düşey hareket ettiriyor. 3 m aralıklı ızgara kamerayı tam hücrelerle izliyor. Dalga yüksekliği sığ suda, kameradan 86–135 m uzaklıkta ve 200–420 m irtifada kademeli olarak azalıyor. Işık hesabında dalga eğimleri 2,7 km'ye kadar devam ediyor. Kıyı köpükleri sığlığa doğru ilerliyor. Göl ve nehir sakin kalıyor. Dalgalar görsel, denize temas hâlâ ortalama su seviyesinde hesaplanıyor.
+
+Deniz için tek çizim çağrısı korunuyor. Yakında 17.672 üçgen, 420 m ve üstünde veya tasarruf modunda önceki 512 üçgen kullanılıyor. Tasarrufta da ince dalgalar, güneş parıltısı ve kıyı köpüğü hareketli. Dengeli modda gökyüzü yansıması için mevcut bulut örtüsü örnekleniyor. Bu yaklaşık hesapta uçak veya arazi yansıması yok. Yeni doku, ayrı bir yansıma geçişi veya bağımlılık eklenmedi. Yerel çevrimdışı paketin gzip boyutu 800.513 bayttan 801.861 bayta çıktı.
+
+Apple M4, Chromium, C172 ile `338af6e` ve 3.6 için aynı rotalar ölçüldü. Çizim tamponu dengeli modda 1920 × 1200, tasarrufta 1280 × 800. GPU süresi tüm karenin çizimini kapsıyor.
+
+| Rota | 3.5 FPS | 3.6 FPS | p95 ms | Ortanca GPU ms |
+| --- | ---: | ---: | ---: | ---: |
+| Açık deniz, 45 m | 60,2 | 60,3 | 17,8 → 17,5 | 2,77 → 3,14 |
+| Kumsal, 85 m | 60,3 | 60,0 | 18,0 → 17,6 | 3,37 → 3,59 |
+| Kıyı slalomu | 60,1 | 60,2 | 17,5 → 17,7 | 3,76 → 3,92 |
+| Kıyı, 640 m | 60,2 | 60,2 | 17,6 → 17,4 | 3,90 → 3,81 |
+| Göl | 60,1 | 60,0 | 17,5 → 17,6 | 3,36 → 3,46 |
+| Dağ | 60,0 | 60,0 | 17,6 → 17,6 | 3,42 → 3,56 |
+| Orman | 60,0 | 60,1 | 17,7 → 17,5 | 3,82 → 3,82 |
+| Açık deniz, tasarruf | 30,3 | 30,3 | 34,4 → 34,2 | 1,43 → 1,21 |
+| Kıyı, tasarruf | 30,0 | 30,3 | 34,3 → 34,2 | 1,68 → 1,60 |
+| Orman, tasarruf | 30,3 | 30,1 | 34,4 → 34,2 | 2,38 → 2,04 |
+
+Masaüstünde en büyük GPU süresi artışı ekranın çoğunu denizin kapladığı açık deniz rotasında 0,37 ms oldu. Kumsalda artış 0,22 ms idi. Kısa turlarda diğer sistem yükleri de ölçümleri etkileyebilir. Çizim çağrılarının sayısı aynı kaldı. Fizik yaklaşık 120 Hz'de çalıştı.
+
+Aynı M4 üzerinde 844 × 390 dokunmatik Chromium emülasyonunda açık deniz ve kumsal iki sürümde de 60,2 FPS verdi. Açık denizde p95 17,6 → 17,4 ms, ortanca GPU süresi 2,25 → 2,23 ms oldu. Kumsalda p95 17,7 → 17,5 ms, ortanca GPU süresi 2,41 → 2,48 ms oldu. Tasarrufta açık deniz her iki sürümde 30,3 FPS verdi. Fiziksel telefon ölçümü yapılmadı.
+
+Ek görüntü kontrolünde sabit kamerayla 512 × 176 piksellik bir deniz kesiti örneklendi. Hücre sınırında kameranın 0,2 mm ilerlemesiyle RGB kanalı başına ortalama mutlak değişim 255 üzerinden 0,023, 420 m geçişinde 0,018 oldu. Güneş ve bulutlar sabit tutulduğunda 256 saniyelik dalga döngüsünün başı ve sonu aynı görüntüyü verdi. On alçalma ve tırmanıştan sonra geometri, doku ve program sayıları 68, 23 ve 23 olarak kaldı.
+
+Prettier, ESLint, TypeScript, üretim derlemesi, 107 Vitest testi ve 12 Playwright senaryosu geçti. Yerel Docker sürümü konsol hatasız açıldı. Çevrimdışı dokunmatik emülasyonda slalom, uçak değişimi, tono ve kalkış geçti. Sekiz sahne için 3.5 ve 3.6 görüntülerini karşılaştıran yerel `screenshots/sea/comparison.html` dosyası 1200 ve 390 piksel genişlikte kontrol edildi. Görüntüler ve karşılaştırma dosyası Git dışında tutuluyor.

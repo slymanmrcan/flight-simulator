@@ -4,9 +4,9 @@
 | | |
 |---|---|
 | **Şu anki faz** | Faz 3 — Görsel kalite |
-| **Son tamamlanan adım** | **3.5** Hacimsel bulutlar, araziye düşen bulut gölgeleri ve hafif çizim seçeneği |
-| **Sıradaki adım** | **3.6** Okyanus yüzeyi. Mevcut yansıma, köpük ve derinlik rengini koruyarak Gerstner dalgalarını ölç. |
-| **Bekleyen (kullanıcı)** | 3.6 için onay. Hazır GLB isteğe bağlı. Dört yerel uçak uçuşa hazır. |
+| **Son tamamlanan adım** | **3.6** Gerstner dalgaları, kıyı köpüğü, derinlik rengi ve gökyüzü yansımaları |
+| **Sıradaki adım** | **3.7** Bloom, kenar yumuşatma (SMAA/TAA) ve hafif renk düzenlemesi |
+| **Bekleyen (kullanıcı)** | 3.7 için onay. Hazır GLB isteğe bağlı. Dört yerel uçak uçuşa hazır. |
 | **Çalıştırma** | [Docker Compose ve Vite komutları](README.md) |
 | **Son güncelleme** | 2026-12-28 |
 
@@ -17,10 +17,10 @@
 Faz 0 Hazırlık        ████████░░ 5/6  (harici GLB isteğe bağlı)
 Faz 1 Oynanabilir     ██████████ 10/10
 Faz 2 Dünya           ██████████ 9/9
-Faz 3 Görsel kalite   ███████░░░ 5/7
+Faz 3 Görsel kalite   █████████░ 6/7
 Faz 4 Sürükleyicilik  ░░░░░░░░░░ 0/7
 Faz 5 QA              ░░░░░░░░░░ 0/6
-TOPLAM                          29/45
+TOPLAM                          30/45
 ```
 
 ---
@@ -88,7 +88,7 @@ Her adımda aynı rotalarda FPS ve p95 kare süresini önceki sürümle karşıl
 - [x] 3.3 İki kademeli CSM, yakın ağaç gölgeleri ve uçak temas gölgesi
 - [x] 3.4 Arazi PBR malzemeleri (yükseklik/eğim blend, triplanar, detail normal, anti-tiling)
 - [x] 3.5 Hacimsel bulutlar, arazi gölgeleri ve tasarruf modu için hafif bulut katmanı
-- [ ] 3.6 Okyanus shader (Gerstner, Fresnel, glint, köpük, derinlik rengi)
+- [x] 3.6 Okyanus yüzeyi (Gerstner dalgaları, Fresnel yansıması, güneş parıltısı, köpük, derinlik rengi)
 - [ ] 3.7 Bloom, AA (SMAA/TAA), hafif grading
 
 ## Faz 4 — Sürükleyicilik

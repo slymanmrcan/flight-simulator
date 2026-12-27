@@ -26,6 +26,8 @@ Pistte **Kıyı slalomu** düğmesine bas veya **P** menüsünden uçağını ve
 
 Kaçırdığın halka kırmızı, geçtiğin halka yeşil işaretlenir. Sekiz halkanın ardından **Tekrar uç** ile başa dönebilir veya uçuşa devam edebilirsin. Serbest akrobasi için **P** menüsünden Şimşek X ve **Kıyı turu** seç. **R** son seçtiğin piste döndürür.
 
+Dalga tepelerindeki parıltıyı görmek için **P** menüsünde saati 17.30'a getir ve denize doğru alçal. Tasarruf modunda dalgalar düz bir yüzey üzerinde hareket eder. Her iki modda da suya temas ortalama deniz seviyesinde hesaplanır.
+
 ## Bulutların arasında uç
 
 **P → Zirveler** ile 6.330 ft irtifada başla. Tasarruf kapalıyken HDR destekli cihazlarda bulutların içinden geçebilir veya 10.500 ft üzerine tırmanarak tepelerini görebilirsin. Gün batımı renkleri için **P** menüsünde saati 18.45'e getir.
