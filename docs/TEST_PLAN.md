@@ -66,6 +66,9 @@ Bu Mac'te Low/Medium/High/Ultra için ortalama FPS ve frame time (F3 paneli + Pl
 - 3.7 için F3'te `Effects` satırını kontrol et. Dengeli HDR modunda 4× veya 2× MSAA, bunlar kullanılamıyorsa SMAA bekleniyor. 18.40'ta denizdeki yansımaları ve 22.30'da pist lambalarını incele. Gövde yazıları, kanat destekleri ve ekrandaki göstergeler okunaklı kalmalı. Tasarrufta ve HDR desteği yokken `Doğrudan` görünmeli.
 - `npm run test:e2e` ile HDR için çoklu örnekleme desteği kapalıyken SMAA'yı ve karanlık zeminde iki farklı şiddette ışığın çevresindeki pikselleri denetle. Tasarrufa geçerken iki parlama tamponu ve varsa üç SMAA tamponu serbest kalmalı. Dönüşte doku sayısı ilk karede eski değerine ulaşmalı. `node scripts/terrain-bench.mjs --gpu --sea --clouds` komutunu masaüstünde ve `--mobile` ile tekrarla.
 
+- 4.1 için **C** ile kokpite gir, **P → Kıyı turu** ile başla. Yatışta yapay ufuk dışarıdaki ufukla aynı yönde dönmeli. Baş değiştikçe üstteki sabit işaret yön kartında sayısal ekranın gösterdiği başı göstermeli. **F** ve **V** ile flapları, **W** ve **S** ile gazı değiştir. Aşağı bakarak kolları kontrol et. Gece işaretler okunaklı kalmalı. **R** bakışı ortalamalı. İki kez **C** ile normal takibe dön.
+- `npm test` ters uçuşta göz konumunu ve takip kamerasına dönüşü sınar. `npm run test:e2e` gösterge açılarını aynı karenin uçuş verisiyle karşılaştırır, duraklatmayı ve dört uçak arasında geçişte GPU kaynaklarını denetler. `node scripts/terrain-bench.mjs --gpu --cockpit` kıyı ve orman rotalarını iki kamerayla ve iki güç modunda ölçer. `--mobile` ile tekrarla.
+
 ## G. Mobil yatay uçuş ve çevrimdışı açılış
 
 - Vite geliştirme sunucusunda `node scripts/terrain-bench.mjs --mobile --gpu` ile Chromium'da 844 × 390, DPR 3 ve dokunmatik giriş kullan. İlk turda tasarruf açık olmalı. Menüden kapattıktan sonra dört rotayı dengeli modda ölç. Grafik işlemcisi test bilgisayarına aittir.

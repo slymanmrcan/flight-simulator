@@ -75,7 +75,12 @@ async function bootstrap() {
   const debug = new DebugOverlay(engine.renderer);
   let panel: Panel = null;
   let powerSaving = touch;
-  const releaseTouch = touch ? attachTouchControls(hud.root, controls, () => chase.cycle()) : null;
+  function cycleCamera() {
+    chase.cycle();
+    aircraft.setCockpit(chase.cockpit);
+    hud.root.classList.toggle('cockpit', chase.cockpit);
+  }
+  const releaseTouch = touch ? attachTouchControls(hud.root, controls, cycleCamera) : null;
   function setPowerSaving(enabled: boolean) {
     powerSaving = enabled;
     world.time.setShadowQuality(enabled);
@@ -124,6 +129,7 @@ async function bootstrap() {
           model: aircraftModel(id),
         });
         const visual = createAircraftVisual(id, world.time.uniforms);
+        visual.setCockpit(chase.cockpit);
         sim.setFdm(next, spawn);
         next = undefined;
         engine.scene.remove(aircraft.root, aircraft.contact);
@@ -219,7 +225,7 @@ async function bootstrap() {
           command('mode');
           break;
         case 'KeyC':
-          if (!panel) chase.cycle();
+          if (!panel) cycleCamera();
           break;
         case 'KeyU':
           if (!panel) hud.toggle();

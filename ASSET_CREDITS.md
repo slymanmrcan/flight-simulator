@@ -25,6 +25,7 @@ Projede kullanılan her 3. parti asset burada listelenir. **Yalnızca gerçekten
 | Öğe | Kaynak | Uygulama |
 |---|---|---|
 | C172 dış modeli | Sketchfab modeli indirilmedi | TC-ALT uçağı `src/aircraft/c172/C172Visual.ts` içinde, boyası `src/aircraft/AircraftPaint.ts` içinde üretilir. |
+| Kokpit ve göstergeler | ALTITUDE için özgün geometri ve kadranlar | Dört uçak için kabin `src/aircraft/Cockpit.ts` içinde, panel yazıları, kartlar ve ibreler `src/aircraft/CockpitPanel.ts` içinde üretilir. |
 | Poyraz S, Toros ST ve Şimşek X | ALTITUDE için özgün kurgusal uçaklar | TC-POY, TC-TOR ve TC-SMX aynı yerel geometri ve kaplama kodunu kullanır. Harici model, marka dokusu veya uçak XML’i eklenmedi. |
 | Uçak önizlemeleri | Oyunun kendi 3B modelleri | Menüdeki dört saydam WebP görseli `public/assets/aircraft/` içinde tutulur ve çevrimdışı pakete girer. |
 | Pist çevresi ve gökyüzü | Prosedürel kaplamalar | `src/environment/` ve `src/airports/RunwayMesh.ts` pist, tarla, yüzey ayrıntıları ve gökyüzünü yerel olarak üretir. |

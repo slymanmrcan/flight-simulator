@@ -3,10 +3,10 @@
 ## 📍 KALDIĞIMIZ YER
 | | |
 |---|---|
-| **Şu anki faz** | Faz 3 — Görsel kalite tamamlandı |
-| **Son tamamlanan adım** | **3.7** Hafif parlama, MSAA veya SMAA ile kenar yumuşatma ve renk düzenlemesi |
-| **Sıradaki adım** | **4.1** Kokpit kamerası ve panel göstergeleri |
-| **Bekleyen (kullanıcı)** | Faz 4'e geçiş için onay. Hazır GLB isteğe bağlı. Dört yerel uçak uçuşa hazır. |
+| **Şu anki faz** | Faz 4 — Sürükleyicilik |
+| **Son tamamlanan adım** | **4.1** Kokpit kamerası, çalışan uçuş göstergeleri ve hareketli kumandalar |
+| **Sıradaki adım** | **4.2** Pervane, tekerlek, amortisör, titreşim ve ışıklar |
+| **Bekleyen (kullanıcı)** | 4.2'ye geçiş için onay. Hazır GLB isteğe bağlı. |
 | **Çalıştırma** | [Docker Compose ve Vite komutları](README.md) |
 | **Son güncelleme** | 2026-12-28 |
 
@@ -18,9 +18,9 @@ Faz 0 Hazırlık        ████████░░ 5/6  (harici GLB isteğe 
 Faz 1 Oynanabilir     ██████████ 10/10
 Faz 2 Dünya           ██████████ 9/9
 Faz 3 Görsel kalite   ██████████ 7/7
-Faz 4 Sürükleyicilik  ░░░░░░░░░░ 0/7
+Faz 4 Sürükleyicilik  █░░░░░░░░░ 1/7
 Faz 5 QA              ░░░░░░░░░░ 0/6
-TOPLAM                          31/45
+TOPLAM                          32/45
 ```
 
 ---
@@ -92,7 +92,7 @@ Her adımda aynı rotalarda FPS ve p95 kare süresini önceki sürümle karşıl
 - [x] 3.7 Bloom, kenar yumuşatma (MSAA, desteklenmediğinde SMAA) ve hafif renk düzenlemesi
 
 ## Faz 4 — Sürükleyicilik
-- [ ] 4.1 Kokpit kamerası + panel göstergeleri
+- [x] 4.1 Kokpit kamerası + panel göstergeleri
 - [ ] 4.2 Pervane disk blur, tekerlek, amortisör, titreşim, ışıklar
 - [ ] 4.3 Ses motoru (motor, pervane, rüzgar, tekerlek, temas, stall, ortam)
 - [ ] 4.4 Hava presetleri (görüş, ışık, rüzgar, türbülans, yağmur)

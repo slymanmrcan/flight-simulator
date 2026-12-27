@@ -1177,3 +1177,27 @@ kbd {
     margin-top: 6px;
   }
 }
+
+/* Leave the physical instruments clear, including while flying the slalom. */
+.hud.cockpit {
+  background: linear-gradient(#10263665, transparent 18%);
+}
+.cockpit:not(.touch) .dial,
+.cockpit .engine,
+.cockpit .heading,
+.cockpit #course[hidden] + #quick-slalom {
+  display: none;
+}
+.cockpit .readouts {
+  top: var(--pad);
+  bottom: auto;
+  gap: 5px;
+}
+.cockpit.touch .readouts {
+  top: calc(var(--top) + 56px);
+}
+@media (max-width: 1030px) {
+  .cockpit:not(.touch) .readouts {
+    top: 70px;
+  }
+}

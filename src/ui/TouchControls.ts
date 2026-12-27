@@ -9,7 +9,7 @@ const camera =
 export function attachTouchControls(
   root: HTMLElement,
   controls: FlightControls,
-  center: () => void,
+  cycleCamera: () => void,
 ) {
   const pad = document.createElement('div');
   pad.className = 'touch-pad';
@@ -22,7 +22,7 @@ export function attachTouchControls(
     </div>
     <div id="stick" aria-label="Uçuş kolu"><i></i></div>
     <div class="view-buttons">
-      <button id="camera" aria-label="Kamerayı ortala veya yakınlaştır">${camera}</button>
+      <button id="camera" aria-label="Kamera değiştir">${camera}</button>
       <button id="screen" aria-label="Tam ekran">${fullscreen}</button>
     </div>`;
   root.insertBefore(pad, root.querySelector('.veil'));
@@ -54,7 +54,7 @@ export function attachTouchControls(
       // Rotation by hand remains available on browsers without orientation lock.
     }
   };
-  pad.querySelector<HTMLButtonElement>('#camera')!.onclick = center;
+  pad.querySelector<HTMLButtonElement>('#camera')!.onclick = cycleCamera;
   pad.querySelector<HTMLButtonElement>('#flap-up')!.onclick = () => controls.stepFlaps(-1);
   pad.querySelector<HTMLButtonElement>('#flap-down')!.onclick = () => controls.stepFlaps(1);
   const lever = pad.querySelector<HTMLInputElement>('#lever')!;

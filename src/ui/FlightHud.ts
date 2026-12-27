@@ -27,8 +27,8 @@ const shortcuts = [
   ['I', 'Motoru aç / kapat'],
   ['T', 'Uçuş modunu değiştir'],
   [', / .', 'Trim azalt / artır (gerçekçi)'],
-  ['C', 'Kamerayı ortala / yakınlaştır'],
-  ['Fare', 'Sürükle / tekerlekle yakınlaş'],
+  ['C', 'Kokpit / yakın takip / takip'],
+  ['Fare', 'Sürükle / tekerlekle yakınlaş / çift tıkla kokpiti ortala'],
   ['R', 'Piste dön'],
   ['P', 'Uçak seç / duraklat'],
   ['U', 'Göstergeleri gizle / göster'],
@@ -160,7 +160,7 @@ const template = `
       <div id="mobile-guide" hidden>
         <p>Sol taraftaki gaz kolunu yukarı kaydır. <span id="mobile-speed">55</span> kt’de sağdaki uçuş kolunu birkaç saniye aşağı çek. Düz uçuşta gazı %75’e indir.</p>
         <p>Sağa veya sola sürükleyerek yerde yön ver, havada yatış yap. Hız ve irtifa kazanınca daha dar dönüş için kolu yana yatırıp hafifçe aşağı çek. F+ ve F− ile flapları ayarla. İnişte gazı kes ve Fren’e basılı tut.</p>
-        <p>Etrafa bakmak için manzarayı sürükle. Kamera simgesine dokunarak arkaya dön veya yakınlaş.</p>
+        <p>Manzarayı sürükleyerek etrafa bak. Kamera simgesiyle kokpit, yakın takip ve normal takip arasında geçiş yap.</p>
       </div>
       <div class="actions">
         <button data-action="resume">${play}Devam et</button>

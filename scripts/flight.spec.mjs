@@ -123,6 +123,90 @@ test('Kamera, flap, duraklatma ve tam gazdan sıfırlama', async ({ page }) => {
   await expect(page.locator('#ias')).toBeVisible();
 });
 
+test('Kokpit — gerçek uçuş verisi, kumandalar ve kamera geçişleri', async ({ page }) => {
+  const keys = page.keyboard;
+  await page.goto('/');
+  await page.waitForFunction(() => window.__ALTITUDE__?.sim.stats.simTime > 0.5);
+  const mounted = () =>
+    page.evaluate(
+      () => window.__ALTITUDE__.engine.scene.getObjectByName('Cockpit')?.visible ?? false,
+    );
+  const read = () =>
+    page.evaluate(() => {
+      const { engine, sim } = window.__ALTITUDE__;
+      const cockpit = engine.scene.getObjectByName('Cockpit');
+      const part = (name) => cockpit.getObjectByName(name);
+      const angle = (name) => part(name).rotation.z;
+      const s = sim.getInterpolatedState();
+      const degrees = 180 / Math.PI;
+      return {
+        s,
+        kt: (150 - angle('Airspeed') * degrees) / 1.5,
+        ft: (-angle('Thousands') * degrees * 10000) / 360,
+        longRange: (-angle('Ten thousands') * degrees * 100000) / 360,
+        hundreds: (-angle('Hundreds') * degrees * 1000) / 360,
+        fpm: ((90 - angle('Vertical speed') * degrees) * 2000) / 150,
+        rpm: (150 - angle('RPM') * degrees) * 10,
+        fuel: (120 - angle('Fuel') * degrees) / 240,
+        bank: angle('Attitude'),
+        pitch: ((part('Attitude').material.map.offset.y - 0.25) * 160) / degrees,
+        heading: angle('Heading'),
+        yoke: angle('Yoke'),
+        lever: part('Throttle').position.z,
+        flaps: part('Flap lever').position.y,
+        lcd: part('Flight data').material.map.version,
+        textures: engine.renderer.info.memory.textures,
+        fov: engine.camera.fov,
+      };
+    });
+  expect(await mounted()).toBe(false);
+  await keys.press('c');
+  await expect.poll(mounted).toBe(true);
+  await expect(page.locator('#ias')).toBeHidden();
+  const idle = await read();
+  expect(idle.kt).toBeCloseTo((idle.s.ias * 3600) / 1852);
+  await keys.press('f');
+  await expect.poll(async () => (await read()).flaps).toBeLessThan(idle.flaps);
+  await page.mouse.move(800, 450);
+  await page.mouse.wheel(0, -300);
+  await expect.poll(async () => (await read()).fov).toBeLessThan(idle.fov);
+  await page.mouse.dblclick(800, 450);
+  await expect.poll(async () => (await read()).fov).toBe(idle.fov);
+  await keys.press('p');
+  await page.locator('[data-action=bay]').click();
+  await keys.down('ArrowRight');
+  await page.waitForFunction(() => window.__ALTITUDE__.sim.getInterpolatedState().roll > 0.24);
+  const flight = await read();
+  await keys.up('ArrowRight');
+  const { s } = flight;
+  expect(flight.kt).toBeCloseTo((s.ias * 3600) / 1852);
+  expect(flight.ft).toBeCloseTo(s.altitudeMSL / 0.3048);
+  expect(flight.longRange).toBeCloseTo(flight.ft);
+  expect(flight.hundreds).toBeCloseTo(flight.ft % 1000);
+  expect(flight.fpm).toBeCloseTo((s.verticalSpeed * 60) / 0.3048);
+  expect(flight.rpm).toBeCloseTo(s.rpm);
+  expect(flight.fuel).toBeCloseTo(s.fuel);
+  expect(flight.heading).toBeCloseTo(s.heading);
+  expect(flight.pitch).toBeCloseTo(s.pitch);
+  expect(flight.bank).toBeCloseTo(s.roll);
+  expect(flight.lever).toBeLessThan(idle.lever);
+  expect(flight.yoke).toBeLessThan(0);
+  expect(flight.lcd).toBeGreaterThan(idle.lcd);
+  expect(flight.fov).toBe(idle.fov);
+  await keys.press('p');
+  const frozen = await read();
+  await page.waitForTimeout(240);
+  expect(await read()).toEqual(frozen);
+  await keys.press('p');
+  await keys.press('c');
+  await expect.poll(mounted).toBe(false);
+  await expect(page.locator('#ias')).toBeVisible();
+  await keys.press('c');
+  await keys.press('c');
+  await expect.poll(mounted).toBe(true);
+  expect((await read()).textures).toBe(flight.textures);
+});
+
 test.describe('Çizim yükü', () => {
   test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   test('Alçakta dalgalar yüzeyi değiştirir, sabit güneşte ilerler ve duraklatmada durur', async ({
@@ -508,7 +592,9 @@ test('Uçak seçimi, devam, pist dönüşü ve tekrarlı model değişimi', asyn
   await page.getByRole('button', { name: 'Devam et' }).click();
   await expect(registration).toHaveText('TC-ALT');
   const resources = new Map();
-  for (let cycle = 0; cycle < 3; cycle++) {
+  // Check the original exterior-only path, then repeat with a mounted cabin.
+  for (let cycle = 0; cycle < 5; cycle++) {
+    if (cycle === 3) await page.keyboard.press('c');
     for (const [id, code, kt] of [
       ['poyraz', 'TC-POY', 55],
       ['toros', 'TC-TOR', 50],
@@ -527,14 +613,17 @@ test('Uçak seçimi, devam, pist dönüşü ve tekrarlı model değişimi', asyn
         const { renderer, scene } = window.__ALTITUDE__.engine;
         return {
           planes: scene.children.filter((obj) => obj.name.startsWith('TC-')).map((obj) => obj.name),
+          seat: scene.getObjectByName('Cockpit')?.parent.name ?? null,
           ...renderer.info.memory,
           error: renderer.getContext().getError(),
         };
       });
       expect(stats.planes).toEqual([code]);
+      expect(stats.seat).toBe(cycle >= 3 ? code : null);
       expect(stats.error).toBe(0);
-      if (!cycle) resources.set(id, stats);
-      else expect(stats).toEqual(resources.get(id));
+      const view = cycle >= 3 ? id + '-cockpit' : id;
+      if (!resources.has(view)) resources.set(view, stats);
+      else expect(stats).toEqual(resources.get(view));
     }
   }
   console.log('Uçak başına etkin sahne kaynakları', Object.fromEntries(resources));

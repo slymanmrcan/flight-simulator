@@ -2,6 +2,8 @@ import { Euler, type PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import type { EnvironmentQuery, FlightState } from '@/physics/FlightDynamics';
 import { clamp, damp } from '@/utils/math';
 
+const COCKPIT_FOV = 74;
+
 /** Critically damped spring with an exact step for a constant target. */
 class Spring {
   private rate = 0;
@@ -37,7 +39,7 @@ export class ChaseCamera {
   private orbit = 0;
   private tilt = 0;
   private zoom = 1;
-  private close = false;
+  private view: 'chase' | 'cockpit' | 'close' = 'chase';
   private bank = 0;
 
   constructor(
@@ -51,6 +53,9 @@ export class ChaseCamera {
     camera.near = 0.8;
     camera.updateProjectionMatrix();
 
+    canvas.addEventListener('dblclick', () => {
+      if (this.cockpit) this.reset();
+    });
     canvas.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       canvas.setPointerCapture(e.pointerId);
@@ -58,13 +63,22 @@ export class ChaseCamera {
     canvas.addEventListener('pointermove', (e) => {
       if (!canvas.hasPointerCapture(e.pointerId)) return;
       this.orbit += e.movementX * 0.006;
-      this.tilt = clamp(this.tilt + e.movementY * 0.005, -1.0, 1.12);
+      if (this.cockpit) this.orbit = clamp(this.orbit, -1.32, 1.32);
+      this.tilt = clamp(
+        this.tilt + e.movementY * 0.005,
+        this.cockpit ? -0.51 : -1,
+        this.cockpit ? 0.55 : 1.12,
+      );
     });
     canvas.addEventListener(
       'wheel',
       (e) => {
         e.preventDefault();
-        this.zoom = clamp(this.zoom * Math.exp(e.deltaY * 0.001), 0.68, 2.2);
+        this.zoom = clamp(
+          this.zoom * Math.exp(e.deltaY * 0.001),
+          this.cockpit ? 0.53 : 0.68,
+          this.cockpit ? 1.12 : 2.2,
+        );
       },
       { passive: false },
     );
@@ -73,20 +87,43 @@ export class ChaseCamera {
   reset() {
     this.following = false;
     this.parked = true;
-    this.close = false;
+    if (!this.cockpit) this.view = 'chase';
     this.orbit = this.tilt = this.bank = 0;
     this.zoom = 1;
     this.snap = true;
   }
 
+  get cockpit() {
+    return this.view === 'cockpit';
+  }
+
   cycle() {
-    if (!this.orbit && !this.tilt && !this.parked) this.close = !this.close;
+    // Follow → pilot seat → close follow. Reset the boom before leaving the seat.
+    const previous = this.view;
+    this.reset();
     this.parked = false;
-    this.orbit = this.tilt = 0;
-    this.zoom = 1;
+    this.view = previous === 'chase' ? 'cockpit' : previous === 'cockpit' ? 'close' : 'chase';
+    this.camera.near = this.cockpit ? 0.155 : 0.8;
+    this.camera.fov = this.cockpit ? COCKPIT_FOV : 46;
+    this.camera.updateProjectionMatrix();
   }
 
   update(s: Readonly<FlightState>, dt: number, followBody = false) {
+    if (this.cockpit) {
+      const { x, y, z, w } = s.orientation;
+      const camera = this.camera;
+      camera.quaternion.set(x, y, z, w);
+      camera.position.set(-0.184, 0.46, 0.005).applyQuaternion(camera.quaternion).add(s.position);
+      camera.up.set(0, 1, 0).applyQuaternion(camera.quaternion);
+      this.orbitAngles.set(-0.251 - this.tilt, -this.orbit, 0);
+      camera.quaternion.multiply(this.offset.setFromEuler(this.orbitAngles));
+      const fov = COCKPIT_FOV * this.zoom;
+      if (camera.fov !== fov) {
+        camera.fov = fov;
+        camera.updateProjectionMatrix();
+      }
+      return;
+    }
     // Keep translation locked to the CG. Lagging world position stretches the boom at speed.
     if (this.parked && (s.throttle > 0.05 || s.ias > 1 || !s.onGround)) {
       // Automatically line up behind the aircraft even after an inspection on the apron.
@@ -106,7 +143,7 @@ export class ChaseCamera {
     );
     const size = Math.max(1, 1.48 / this.camera.aspect);
     const radius = this.distance.step(
-      (this.parked ? 12.8 : this.close ? 10.8 : 14.6 + Math.min(2.5, s.tas * 0.04)) *
+      (this.parked ? 12.8 : this.view === 'close' ? 10.8 : 14.6 + Math.min(2.5, s.tas * 0.04)) *
         size *
         this.zoom,
       9,

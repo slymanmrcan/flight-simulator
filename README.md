@@ -20,6 +20,14 @@ Tarayıcıda [oyunu aç](http://127.0.0.1:8080/). Sunucu yalnızca bu bilgisayar
 
 8080 portu doluysa `ALTITUDE_PORT=8090 docker compose up -d --build --wait` komutunu kullan ve [8090 portundan aç](http://127.0.0.1:8090/). Sonraki açılışlarda da aynı port için komutun başına `ALTITUDE_PORT=8090` ekle.
 
+## Kokpitten uç
+
+Takip kamerasındayken **C** tuşuna veya telefondaki kamera düğmesine bir kez bas. Sonraki iki basışta sırasıyla yakın takibe ve normal takibe geçersin. Kokpitte sürükleyerek yan camlara ve alt panele bakabilir, fare tekerleğiyle göstergelere yaklaşabilirsin. Uçuş sırasında ileri bakmak için görüntüye çift tıkla. **U** ekran yazılarını gizler. **R** kokpitten çıkmadan uçağı piste döndürür ve bakışı ortalar.
+
+**P → Kıyı turu** ile başla. Sağa yatarken yapay ufku ve altındaki yön göstergesini izle. Solda hava hızı ve dönüş göstergesi, sağda altimetre ve dikey hız var. Motor devrini ve yakıtı görmek için sağa bak. Ortadaki ekranda gaz ve flap değerlerini de okuyabilirsin. Gece aydınlatmasını görmek için menüden saati 22.30'a getir.
+
+Lövye, gaz kolu ve flap kolu uçuş kumandalarını izler. Alt sıradaki anahtarlar, karışım kolu ve ekranın ayar düğmeleri görsel ayrıntıdır. Uçuş için klavye veya dokunmatik kumandaları kullan.
+
 ## Kıyı slalomu
 
 Pistte **Kıyı slalomu** düğmesine bas veya **P** menüsünden uçağını ve parkuru seç. Havada, %75 gazla başlarsın. Yardımlı modda ilk halkaya düz uç. Ardından **←** ve **→** ile turuncu halkaya yönel. Telefonda sağdaki kolu kullan. Mavi halkalar yaklaşan dönüşleri gösterir.

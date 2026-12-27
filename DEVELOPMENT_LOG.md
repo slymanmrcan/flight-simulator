@@ -572,3 +572,30 @@ Masaüstünde dengeli moddaki dokuz uçuş rotasının GPU medyanlarının ortal
 Aynı M4 üzerinde 844 × 390 dokunmatik Chromium emülasyonunda dengeli moddaki sekiz rota 60,0–60,3 FPS'den 60,1–60,2 FPS'ye geldi. p95 aralığı 17,7–18,2 ms'den 17,6–18,2 ms'ye, GPU medyanlarının ortalaması 2,46 ms'den 2,44 ms'ye geldi. Tasarrufta slalom, kıyı, orman ve açık deniz iki sürümde de 30,0–30,3 FPS verdi. Fizik hızı masaüstünde ve emülasyonda yaklaşık 120 Hz olarak kaldı. Fiziksel telefon ölçümü yapılmadı.
 
 Prettier, ESLint, TypeScript, üretim derlemesi, 107 Vitest testi ve 13 Playwright senaryosu geçti. Yerel Docker sürümünde F3 panelinde 4× MSAA, bloom ve renk düzenlemesi doğrulandı. Çevrimdışı dokunmatik emülasyonda slalom, uçak değişimi, tono ve Toros ST kalkışı geçti. 11 sahnenin 3.6 ve 3.7 görüntülerini karşılaştıran `screenshots/finish/comparison.html` dosyası 1200 ve 390 piksel genişlikte denendi. Dosya yerel olarak Git dışında tutuluyor. Faz 3 tamamlandı. Sırada 4.1 kokpit kamerası ve panel göstergeleri var.
+
+## 2026-12-28 — 4.1 Kokpit ve uçuş göstergeleri
+
+**C** veya dokunmatik kamera düğmesiyle takip, kokpit ve yakın takip arasında geçiş yapılıyor. Kamera pilotun sol koltuğunda gövdenin konumunu ve yönelimini doğrudan izliyor. Sürükleyerek çevreye bakılabiliyor. Fare tekerleği görüş açısını değiştiriyor. Çift tık bakışı ortalıyor. **R** ve uçak seçimi pilotun bakışını ortalıyor. Kokpitten çıkışta dış kameranın görüş açısı ve yakın kırpma mesafesi geri geliyor.
+
+Dört model aynı temel gösterge düzenini kullanıyor. Tavan, kanat destekleri, döşeme, motor kaportası ve tescil uçağa göre değişiyor. Uçuş modelinin çizilen kareye ait değerleri hava hızı, yapay ufuk, üç ibreli altimetre, dönüş, yön, dikey hız, devir ve yakıt göstergelerine aktarılıyor. Dönüş ibresi sapma ve yatış hızını, bilye yan kayma açısını izliyor. Bilye yanal ivmeyi yaklaşık olarak temsil ediyor. Analog kadranların hız, dikey hız ve devir sınırları 200 kt, ±2.000 ft/dk ve 3.000 RPM. Sayısal ekran bu sınırların dışındaki değerleri de gösteriyor. Lövye, gaz ve flap hareketli. Elektrik anahtarları, karışım kolu ve ayar düğmeleri dekoratif.
+
+Kabin ilk kez kokpite geçerken oluşturuluyor. Sabit parçalar tek geometride, ölçekler ve yazılar tek kaplamada birleşiyor. İbreler ve kartlar konum veya açı değiştiriyor. Yalnızca 384 × 288 piksellik ekranın değişen değerleri saniyede en fazla on kez dokuya yazılıyor. Dış kameradayken kabin çizilmiyor ve göstergeler güncellenmiyor. Uçak değişiminde geometri, malzeme ve kaplamalar serbest bırakılıyor. Harici model veya yeni bağımlılık eklenmedi.
+
+### 4.1 performans ölçümü
+
+Apple M4 üzerinde Metal kullanan Chromium'da, her rota için 1,25 saniye ısınma ve 3 saniye örnekleme yapıldı. 3.7'de `node scripts/terrain-bench.mjs --gpu`, 4.1'de ek olarak `--cockpit` kullanıldı. Kıyı ve ormanda aynı konum, yön ve hızdan başlandı. Kokpitin görüş açısı 74°, dış kameranınki 46° olduğu için görünen arazi miktarı da değişiyor. GPU verileri kare süresinin medyanı, p95 iki kare arasındaki sürenin 95. yüzdeliği.
+
+| Masaüstü 1440 × 900 | 3.7 takip FPS | 4.1 takip FPS | 4.1 kokpit FPS | 4.1 takip → kokpit GPU (ms) | 4.1 kokpit p95 (ms) |
+|---|---:|---:|---:|---:|---:|
+| Kıyı | 60,2 | 60,2 | 60,1 | 3,93 → 3,85 | 18,6 |
+| Orman | 60,2 | 60,3 | 60,3 | 3,73 → 4,30 | 17,9 |
+| Kıyı, tasarruf | 30,3 | 30,3 | 30,3 | 1,75 → 1,72 | 34,5 |
+| Orman, tasarruf | 30,1 | 30,1 | 30,2 | 2,00 → 1,89 | 34,6 |
+
+Dengeli modda dış kameranın çizim çağrısı sayısı kıyıda 97, ormanda 104 olarak kaldı. Kokpitte sırasıyla 102 ve 105 çağrı ölçüldü. Dış kamerada kıyı ve orman için p95, 3.7'de 17,7 ve 17,8 ms iken 4.1'de 18,5 ve 18,3 ms çıktı. Kısa örneklerdeki süreler sistem yüküne göre değişebilir. İlk geçişte kabinin hazırlanması sabit hız ölçümünün dışında.
+
+Aynı M4'te 844 × 390 dokunmatik Chromium emülasyonunda kokpit iki rotada da dengeli modda 60,2 FPS, tasarrufta 30,3 FPS verdi. Dengeli modda kıyı ve orman GPU medyanları takipte 2,55 ve 2,77 ms, kokpitte 2,66 ve 3,49 ms oldu. Her iki ekranda fizik 120–121 Hz ölçüldü. Fiziksel telefon sınanmadı.
+
+Rota ölçümlerinin ardından ilk girişteki gecikme için sabit panel dokusundaki benek sayısı azaltıldı ve kabin hazırlığı kamera komutuna taşındı. Masaüstünde kıyı uçuşunda ilk kokpit karesinin önceki kareyle arası bir denemede 81,3 ms iken bu düzenlemeden sonra 59,9 ms oldu. Aynı uçakta sonraki iki giriş 17,6 ve 17,0 ms sürdü. İlk açılışta kısa bir takılma görülebilir. Sıkıştırılmış çevrimdışı paket 841.621 bayttan 853.708 bayta çıktı.
+
+Prettier, ESLint, TypeScript, üretim derlemesi, 108 Vitest testi ve 14 Playwright senaryosu geçti. Yerel Docker sürümünde çevrimdışı dokunmatik kamera değişimi, slalom, uçak seçimi, tono ve Toros ST kalkışı doğrulandı. Dört uçak arasında dış kamerada üç, kokpitte iki tur değişim boyunca her modelin doku ve geometri sayıları sabit kaldı. Git dışındaki `screenshots/cockpit/gallery.html` içinde 11 görünüm, `screenshots/cockpit/final/kokpit.mp4` içinde Docker sürümünden 16,8 saniyelik kıyı uçuşu var. Galeri 1440 ve 390 piksel genişlikte sınandı. Sıradaki adım 4.2.

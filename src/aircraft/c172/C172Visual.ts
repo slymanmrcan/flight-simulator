@@ -23,6 +23,7 @@ import type { EnvironmentQuery, FlightState } from '@/physics/FlightDynamics';
 import { clamp, DEG2RAD, FT_TO_M, lerp } from '@/utils/math';
 import { aircraftModel } from './c172Model';
 import { createContactShadow } from './ContactShadow';
+import { createCockpit } from '../Cockpit';
 import { fleet, type AircraftId } from '../fleet';
 import { finPaint, fuselagePaint, paintMap, tailPaint, wingPaint } from '../AircraftPaint';
 
@@ -222,19 +223,17 @@ export function createAircraftVisual(id: AircraftId, sky: SkyUniforms) {
     0.36,
   );
   const body = loft(sport ? sportStations : bodyStations, 64);
-  root.add(
-    new Mesh(
-      body,
-      reflectSky(
-        new MeshStandardMaterial({
-          map: fuselagePaint(id),
-          alphaTest: 0.5,
-          side: DoubleSide,
-          roughness: sport ? 0.23 : 0.32,
-        }),
-        sky,
-        sport ? 0.57 : 0.43,
-      ),
+  const fuselage = new Mesh(
+    body,
+    reflectSky(
+      new MeshStandardMaterial({
+        map: fuselagePaint(id),
+        alphaTest: 0.5,
+        side: DoubleSide,
+        roughness: sport ? 0.23 : 0.32,
+      }),
+      sky,
+      sport ? 0.57 : 0.43,
     ),
   );
   // A second, translucent layer under the masked paint lets the seats show through the glass.
@@ -255,7 +254,8 @@ export function createAircraftVisual(id: AircraftId, sky: SkyUniforms) {
       1.1,
     ),
   );
-  root.add(glass);
+  root.add(fuselage, glass);
+  const exterior: Mesh[] = [fuselage, glass];
 
   // Batch the fixed struts, cabin fittings and cowling details by paint.
   const parts = new Map<Material, BufferGeometry[]>();
@@ -649,7 +649,9 @@ export function createAircraftVisual(id: AircraftId, sky: SkyUniforms) {
   root.add(disk);
 
   for (const [material, geos] of parts) {
-    root.add(new Mesh(mergeGeometries(geos), material));
+    const batch = new Mesh(mergeGeometries(geos), material);
+    root.add(batch);
+    exterior.push(batch);
     for (const g of geos) g.dispose();
   }
   // Bake the fixed surfaces once in aircraft space. Both cascades draw them
@@ -711,6 +713,7 @@ export function createAircraftVisual(id: AircraftId, sky: SkyUniforms) {
   root.add(lights);
   const contact = createContactShadow(wheels);
   const travel = model.maxStrutTravelFt * FT_TO_M;
+  let cockpit: ReturnType<typeof createCockpit> | undefined;
   contact.mesh.name = fleet[id].name + ' contact';
   return {
     root,
@@ -732,7 +735,22 @@ export function createAircraftVisual(id: AircraftId, sky: SkyUniforms) {
       contact.mesh.material.dispose();
     },
     contact: contact.mesh,
+    setCockpit(inside: boolean) {
+      if (inside && !cockpit) {
+        cockpit = createCockpit(id, sky);
+        cockpit.root.add(
+          new Mesh(loft([...cowling, [-0.72, 0.52, -0.49, 0.251, 0.72]]), enamelPaint),
+        );
+        root.add(cockpit.root);
+      }
+      if (!cockpit) return;
+      cockpit.root.visible = inside;
+      // Preserve the exterior silhouette in the shadow pass.
+      for (const mesh of exterior) mesh.layers.set(inside ? SHADOW_ONLY_LAYER : 0);
+    },
     update(state: Readonly<FlightState>, dt: number, environment: EnvironmentQuery) {
+      const inside = cockpit?.root.visible;
+      if (inside && cockpit) cockpit.update(state, dt);
       for (let i = 0; i < 2; i++) {
         flaps[i](state.flaps * 30 * DEG2RAD);
         const angle = state.aileron * (i === 0 ? 1 : -1);
@@ -753,9 +771,9 @@ export function createAircraftVisual(id: AircraftId, sky: SkyUniforms) {
       const spin = clamp((state.rpm - 150) / 750, 0, 1);
       for (const blade of prop.children) blade.castShadow = spin < 0.5;
       prop.rotation.z = (prop.rotation.z - (dt * state.rpm * TAU) / 60) % TAU;
-      bladePaint.opacity = 1 - 0.924 * spin;
-      propTip.opacity = 1 - 0.864 * spin;
-      blur.opacity = spin * 0.185;
+      bladePaint.opacity = 1 - (inside ? 0.99 : 0.924) * spin;
+      propTip.opacity = 1 - (inside ? 0.97 : 0.864) * spin;
+      blur.opacity = spin * (inside ? 0.065 : 0.185);
       disk.visible = spin > 0;
     },
   };

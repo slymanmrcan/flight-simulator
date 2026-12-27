@@ -161,10 +161,23 @@ try {
   const coast = { x: -1300, y: 640, z: 1200 };
   const forest = { x: 10200, y: 690, z: -3600 };
   const sea = { x: -1700, y: 45, z: 550 };
+  async function cockpitFlights(eco) {
+    if (!args.includes('--cockpit')) return;
+    const prefix = eco ? 'eco-seat-' : 'seat-';
+    await page.keyboard.press('c');
+    await page.waitForFunction(
+      () => window.__ALTITUDE__.engine.scene.getObjectByName('Cockpit')?.visible,
+    );
+    await measure(prefix + 'coast', coast, 0.53);
+    await measure(prefix + 'forest', forest);
+    await page.keyboard.press('c');
+    await page.keyboard.press('c');
+  }
   if (mobile) {
     await measure('eco', coast, 0.53);
     await measure('eco-forest', forest);
     if (args.includes('--sea')) await measure('eco-sea', sea, -1.35);
+    await cockpitFlights(true);
     await page.keyboard.press('p');
     await page.getByRole('switch').tap();
     await page.keyboard.press('p');
@@ -177,6 +190,7 @@ try {
   await measure('lake', { x: 6200, y: 1100, z: 5600 }, 0.65);
   await measure('ridge', { x: 2500, y: 1750, z: -3800 }, 0.29);
   await measure('forest', forest);
+  await cockpitFlights(false);
   if (args.includes('--sea')) {
     await measure('sea', sea, -1.35);
     await measure('surf', { x: -535, y: 85, z: 980 }, 0.18);
@@ -192,6 +206,7 @@ try {
     await measure('eco-forest', forest);
     await measure('eco', coast, 0.53);
     if (args.includes('--sea')) await measure('eco-sea', sea, -1.35);
+    await cockpitFlights(true);
   }
   console.table(rows);
 } finally {

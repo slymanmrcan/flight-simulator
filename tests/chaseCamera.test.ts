@@ -1,4 +1,4 @@
-import { PerspectiveCamera } from 'three';
+import { PerspectiveCamera, Quaternion } from 'three';
 import { describe, expect, it } from 'vitest';
 import { ChaseCamera } from '@/camera/ChaseCamera';
 import { createEmptyFlightState } from '@/physics/FlightDynamics';
@@ -15,6 +15,41 @@ function makeCamera() {
 }
 
 describe('ChaseCamera', () => {
+  it('holds the pilot seat through a roll and restores both chase views', () => {
+    const { camera, chase, state } = makeCamera();
+    const { near, fov } = camera;
+    state.onGround = false;
+    state.position.y = 1250;
+    chase.cycle();
+    chase.update(state, 0);
+    expect(chase.cockpit).toBe(true);
+    expect(camera.near).toBeLessThan(0.25);
+    const seat = camera.position.clone().sub(state.position);
+    const gaze = camera.quaternion.clone();
+    state.roll = Math.PI;
+    state.heading = Math.PI / 2;
+    jsbsimEulerToQuat(state.heading, 0, state.roll, state.orientation);
+    const body = new Quaternion().copy(state.orientation);
+    chase.update(state, 1 / 60);
+    expect(camera.position.distanceTo(seat.applyQuaternion(body).add(state.position))).toBeLessThan(
+      1e-6,
+    );
+    expect(camera.quaternion.angleTo(gaze.premultiply(body))).toBeLessThan(1e-6);
+    expect(camera.up.y).toBeCloseTo(-1);
+    chase.reset();
+    expect(chase.cockpit).toBe(true);
+    chase.cycle();
+    chase.update(state, 0);
+    expect(chase.cockpit).toBe(false);
+    expect(camera.near).toBe(near);
+    expect(camera.fov).toBe(fov);
+    const close = camera.position.distanceTo(state.position);
+    chase.cycle();
+    chase.update(state, 0);
+    expect(chase.cockpit).toBe(false);
+    expect(camera.position.distanceTo(state.position)).toBeGreaterThan(close);
+  });
+
   it('tracks a full loop through both verticals and returns to a level horizon', () => {
     const { camera, chase, state } = makeCamera();
     state.position.y = 640;
