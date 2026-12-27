@@ -11,7 +11,7 @@ import {
   WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { createFlightOutput } from './FlightOutput';
 
 export interface FrameContext {
   /** Seconds to simulate, clamped after stalls. */
@@ -44,7 +44,7 @@ export class Engine {
 
   private readonly timer = new Timer();
   private readonly hdr?: WebGLRenderTarget;
-  private readonly output = new OutputPass();
+  private readonly output?: ReturnType<typeof createFlightOutput>;
   private readonly updates: UpdateFn[] = [];
   private readonly postRender: UpdateFn[] = [];
   private elapsed = 0;
@@ -81,8 +81,7 @@ export class Engine {
         storeMultisampledColorBuffer: false,
         storeMultisampledDepthBuffer: false,
       });
-      this.output.renderToScreen = true;
-      this.output.material.depthTest = this.output.material.depthWrite = false;
+      this.output = createFlightOutput(this.hdr);
     }
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
@@ -131,7 +130,7 @@ export class Engine {
     this.container.removeEventListener('wheel', this.onInteraction);
     this.timer.dispose();
     this.hdr?.dispose();
-    this.output.dispose();
+    this.output?.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
@@ -145,6 +144,12 @@ export class Engine {
 
   get hdrActive(): boolean {
     return !!this.hdr && !this.eco;
+  }
+
+  get effects(): string {
+    if (!this.hdr || this.eco) return 'Doğrudan';
+    const aa = this.hdr.samples ? `MSAA ${this.hdr.samples}×` : 'SMAA';
+    return `${aa} · Bloom · Renk`;
   }
 
   private readonly onInteraction = (event: Event): void => {
@@ -176,14 +181,12 @@ export class Engine {
   };
 
   draw(): void {
-    const { renderer, hdr } = this;
+    const { renderer, hdr, output } = this;
     renderer.info.reset();
-    if (hdr && !this.eco) {
-      // Three leaves the scene linear offscreen. OutputPass applies ACES and
-      // sRGB once, directly to the canvas (its write buffer is unused).
+    if (hdr && output && !this.eco) {
       renderer.setRenderTarget(hdr);
       renderer.render(this.scene, this.camera);
-      this.output.render(renderer, hdr, hdr, 0, false);
+      output.render(renderer);
     } else {
       renderer.render(this.scene, this.camera);
     }
@@ -199,6 +202,7 @@ export class Engine {
     const { width, height } = this.renderer.domElement;
     // setSize disposes the old storage. Do not keep full-size buffers in eco mode.
     this.hdr?.setSize(this.eco ? 1 : width, this.eco ? 1 : height);
+    this.output?.resize();
     // A buffer resize clears the canvas, even while the animation loop is stopped.
     if (!this.running && !document.hidden && this.elapsed > 0) {
       this.draw();

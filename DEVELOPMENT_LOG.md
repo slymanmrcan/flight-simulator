@@ -541,3 +541,34 @@ Aynı M4 üzerinde 844 × 390 dokunmatik Chromium emülasyonunda açık deniz ve
 Ek görüntü kontrolünde sabit kamerayla 512 × 176 piksellik bir deniz kesiti örneklendi. Hücre sınırında kameranın 0,2 mm ilerlemesiyle RGB kanalı başına ortalama mutlak değişim 255 üzerinden 0,023, 420 m geçişinde 0,018 oldu. Güneş ve bulutlar sabit tutulduğunda 256 saniyelik dalga döngüsünün başı ve sonu aynı görüntüyü verdi. On alçalma ve tırmanıştan sonra geometri, doku ve program sayıları 68, 23 ve 23 olarak kaldı.
 
 Prettier, ESLint, TypeScript, üretim derlemesi, 107 Vitest testi ve 12 Playwright senaryosu geçti. Yerel Docker sürümü konsol hatasız açıldı. Çevrimdışı dokunmatik emülasyonda slalom, uçak değişimi, tono ve kalkış geçti. Sekiz sahne için 3.5 ve 3.6 görüntülerini karşılaştıran yerel `screenshots/sea/comparison.html` dosyası 1200 ve 390 piksel genişlikte kontrol edildi. Görüntüler ve karşılaştırma dosyası Git dışında tutuluyor.
+
+## 2026-12-28 — 3.7 Parlama, kenar yumuşatma ve renk
+
+Dengeli HDR modunda parlak yansımalar, güneş ve pist lambaları çevrelerine yumuşak ışık yayıyor. Parlak bölgeler her eksende dörtte bir çözünürlükte ayrılıyor. Yatay ve dikey Gauss filtresi iki küçük tamponu sırayla kullanıyor. 1920 × 1200 çizim boyutunda iki adet 480 × 300 R11F_G11F_B10F tampon toplam 1.152.000 bayt tutuyor. Tam çözünürlükte tek çıkış geçişi parlamayı doğrusal renkte ekliyor, Three.js'in ACES dönüşümünü, gölge ve aydınlık alanlara hafif renk düzenlemesini ve sRGB dönüşümünü uyguluyor. Koyu tonlar hafifçe açıldı. Gösterge ve menüler bu işlemlerin dışında.
+
+M4'te kanat destekleri ve gövde yazıları 4× MSAA ile daha düzgün göründü. Donanım destekliyorsa 4× veya 2× MSAA korunuyor. Paketlenmiş HDR ile ortak örnek sayısı yoksa Three.js'in SMAA geçişi kullanılıyor. İkisi aynı anda çalışmıyor. SMAA önceki kareyi kullanmıyor. F3 panelinin `Effects` satırı etkin seçeneği gösteriyor.
+
+Tasarruf ve HDR desteği olmayan cihazlarda doğrudan çizim sürüyor. Önceki ve yeni sürümde aynı zaman adımlarıyla kaydedilen tasarruf görüntüsü birebir aynı çıktı. Tasarrufa geçerken iki parlama tamponu ve kullanılıyorsa üç SMAA tamponu serbest bırakılıyor. Duraklatma sırasında ilk karede hazır olmaları için iki sabit SMAA tablosu korunuyor. MSAA desteği kapatılarak yapılan üç geçişte doku sayısı her seferinde 30 → 21 → 30 oldu. Yeni bağımlılık eklenmedi. SMAA'nın gömülü tablolarıyla birlikte yerel çevrimdışı paketin gzip boyutu 801.861 bayttan 841.621 bayta çıktı.
+
+Apple M4, Chromium, C172 ile `efc5f2e` ve 3.7 karşılaştırıldı. Masaüstünde 4× MSAA ile 1920 × 1200, tasarrufta 1280 × 800 çizim tamponu kullanıldı. GPU ölçümü tüm kareyi kapsıyor.
+
+| Rota | 3.6 FPS | 3.7 FPS | p95 ms | Ortanca GPU ms |
+| --- | ---: | ---: | ---: | ---: |
+| Kıyı slalomu | 60,2 | 60,0 | 18,0 → 17,6 | 3,88 → 3,92 |
+| Kıyı | 60,3 | 60,1 | 17,7 → 17,9 | 3,87 → 3,81 |
+| Göl | 60,2 | 60,0 | 17,6 → 18,0 | 3,46 → 3,55 |
+| Dağ | 60,0 | 60,3 | 17,9 → 17,7 | 3,45 → 3,55 |
+| Orman | 60,0 | 60,2 | 17,9 → 17,7 | 3,67 → 3,79 |
+| Açık deniz | 60,3 | 60,0 | 17,8 → 17,7 | 3,12 → 3,42 |
+| Kumsal | 60,3 | 60,1 | 17,7 → 17,6 | 3,50 → 3,59 |
+| Bulut içi | 60,3 | 60,3 | 17,7 → 17,7 | 3,53 → 3,77 |
+| Bulut üstü | 60,2 | 60,2 | 17,7 → 17,7 | 3,20 → 3,42 |
+| Orman, tasarruf | 30,1 | 30,1 | 34,1 → 34,2 | 1,92 → 2,04 |
+| Kıyı, tasarruf | 30,0 | 30,0 | 34,5 → 34,5 | 1,56 → 1,75 |
+| Açık deniz, tasarruf | 30,0 | 30,0 | 34,5 → 34,4 | 1,21 → 1,31 |
+
+Masaüstünde dengeli moddaki dokuz uçuş rotasının GPU medyanlarının ortalaması 3,52 ms'den 3,65 ms'ye çıktı. p95 her iki sürümde en fazla 18,0 ms idi. MSAA kullanılan yolda parlama için üç küçük çizim çağrısı eklendi. SMAA gereken cihazlarda ayrıca üç tam ekran çağrısı var. Tasarrufta çizim çağrısı değişmedi. Üç saniyelik kısa turlarda sistem yükü ve GPU frekansı süreleri etkileyebilir.
+
+Aynı M4 üzerinde 844 × 390 dokunmatik Chromium emülasyonunda dengeli moddaki sekiz rota 60,0–60,3 FPS'den 60,1–60,2 FPS'ye geldi. p95 aralığı 17,7–18,2 ms'den 17,6–18,2 ms'ye, GPU medyanlarının ortalaması 2,46 ms'den 2,44 ms'ye geldi. Tasarrufta slalom, kıyı, orman ve açık deniz iki sürümde de 30,0–30,3 FPS verdi. Fizik hızı masaüstünde ve emülasyonda yaklaşık 120 Hz olarak kaldı. Fiziksel telefon ölçümü yapılmadı.
+
+Prettier, ESLint, TypeScript, üretim derlemesi, 107 Vitest testi ve 13 Playwright senaryosu geçti. Yerel Docker sürümünde F3 panelinde 4× MSAA, bloom ve renk düzenlemesi doğrulandı. Çevrimdışı dokunmatik emülasyonda slalom, uçak değişimi, tono ve Toros ST kalkışı geçti. 11 sahnenin 3.6 ve 3.7 görüntülerini karşılaştıran `screenshots/finish/comparison.html` dosyası 1200 ve 390 piksel genişlikte denendi. Dosya yerel olarak Git dışında tutuluyor. Faz 3 tamamlandı. Sırada 4.1 kokpit kamerası ve panel göstergeleri var.

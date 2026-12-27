@@ -233,9 +233,7 @@ test.describe('Çizim yükü', () => {
     });
   });
 
-  test('HDR tamponu duraklatmada yeniden boyutlanır ve tasarruf modunda serbest kalır', async ({
-    page,
-  }) => {
+  test('HDR ve bloom tamponları boyut değişimini ve tasarruf modunu izler', async ({ page }) => {
     await page.goto('/');
     await page.waitForFunction(() => window.__ALTITUDE__?.sim.stats.simTime > 0.5);
     const output = () =>
@@ -245,6 +243,7 @@ test.describe('Çizim yükü', () => {
         const { shadow } = world.time.sun;
         return {
           hdr: engine.hdrActive,
+          effects: engine.effects,
           clouds: world.clouds.mesh.visible,
           atlas: [shadow.map.width, shadow.map.height],
           cascades: shadow.getViewportCount(),
@@ -258,8 +257,10 @@ test.describe('Çizim yükü', () => {
     );
     await page.keyboard.press('p');
     const initial = await output();
+    const smaa = initial.effects.includes('SMAA');
     expect(initial).toMatchObject({
       hdr: supported,
+      effects: supported ? expect.stringMatching(/^(MSAA [24]×|SMAA) · Bloom · Renk$/) : 'Doğrudan',
       clouds: supported,
       canvas: true,
       error: 0,
@@ -275,14 +276,70 @@ test.describe('Çizim yükü', () => {
       expect(await output()).toEqual({
         ...initial,
         hdr: false,
+        effects: 'Doğrudan',
         clouds: false,
         atlas: [1536, 768],
-        // Release HDR, both cloud targets and the 3D density texture.
-        textures: initial.textures - 4 * Number(supported),
+        // HDR, two bloom targets, three cloud textures and (when needed) three SMAA targets.
+        textures: initial.textures - (supported ? 6 : 0) - (smaa ? 3 : 0),
       });
       await power.click();
       expect(await output()).toEqual(initial);
     }
+  });
+
+  test('MSAA yokken SMAA çalışır ve yalnız parlak ışık çevreye yayılır', async ({ page }) => {
+    await page.addInitScript(() => {
+      const gl = WebGL2RenderingContext.prototype;
+      const query = gl.getInternalformatParameter;
+      gl.getInternalformatParameter = function (target, format, parameter) {
+        if (format === this.R11F_G11F_B10F && parameter === this.SAMPLES) return new Int32Array();
+        return query.call(this, target, format, parameter);
+      };
+    });
+    await page.goto('/');
+    await page.waitForFunction(() => window.__ALTITUDE__?.sim.stats.simTime > 0.5);
+    await page.keyboard.press('p');
+    test.skip(!(await page.evaluate(() => window.__ALTITUDE__.engine.hdrActive)), 'HDR gerektirir');
+    // Switching back while paused must not wait for SMAA lookup textures to reload.
+    const textures = () =>
+      page.evaluate(() => window.__ALTITUDE__.engine.renderer.info.memory.textures);
+    const initial = await textures();
+    const power = page.getByRole('switch', { name: 'Tasarruf modu' });
+    await power.click();
+    expect(await textures()).toBe(initial - 9);
+    await power.click();
+    expect(await textures()).toBe(initial);
+    const samples = await page.evaluate(() => {
+      const { engine } = window.__ALTITUDE__;
+      const { renderer, scene, camera } = engine;
+      const gl = renderer.getContext();
+      const x = gl.drawingBufferWidth / 2;
+      const y = gl.drawingBufferHeight / 2;
+      // Isolate a small lamp in the linear scene, with no terrain or sky behind it.
+      camera.layers.disableAll();
+      renderer.autoClear = false;
+      function lamp(power) {
+        scene.onBeforeRender = () => {
+          gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 1]);
+          gl.enable(gl.SCISSOR_TEST);
+          gl.scissor(x - 8, y - 8, 16, 16);
+          gl.clearBufferfv(gl.COLOR, 0, [power, power, power, 1]);
+          gl.disable(gl.SCISSOR_TEST);
+        };
+        engine.draw();
+        const row = new Uint8Array(64 * 4);
+        gl.readPixels(x, y, 64, 1, gl.RGBA, gl.UNSIGNED_BYTE, row);
+        return { center: row[0], near: row[13 * 4], far: row[60 * 4] };
+      }
+      return { effects: engine.effects, dim: lamp(0.2), bright: lamp(4), error: gl.getError() };
+    });
+    expect(samples.effects).toContain('SMAA');
+    expect(samples.error).toBe(0);
+    expect(samples.dim.center).toBeGreaterThan(samples.dim.near);
+    expect(samples.dim.near).toBe(samples.dim.far);
+    expect(samples.bright.center).toBeGreaterThan(samples.bright.near);
+    expect(samples.bright.near).toBeGreaterThan(samples.bright.far + 15);
+    expect(samples.bright.far).toBe(samples.dim.far);
   });
 
   test('HDR desteği yoksa sahne doğrudan ACES ile çizilir', async ({ page }) => {
@@ -298,6 +355,8 @@ test.describe('Çizim yükü', () => {
     await page.keyboard.press('F3');
     const overlay = page.locator('.debug-overlay');
     await expect(overlay).toContainText('ACES · sRGB');
+    await expect(overlay).toContainText('Doğrudan');
+    await expect(overlay).not.toContainText('Bloom');
     await expect(overlay).not.toContainText('HDR');
     await expect(overlay).toContainText('Hafif');
     const { calls, error } = await page.evaluate(() => {

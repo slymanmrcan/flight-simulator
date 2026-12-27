@@ -34,6 +34,12 @@ Dalga tepelerindeki parıltıyı görmek için **P** menüsünde saati 17.30'a g
 
 Telefonda tasarruf modu başlangıçta açıktır. Bu modda ve HDR desteği olmayan cihazlarda gökyüzünde daha hafif bir bulut katmanı görünür. Masaüstünde **F3** panelindeki **Clouds** satırından etkin modu kontrol edebilirsin.
 
+## Gün batımı ve pist ışıkları
+
+**P → Kıyı turu** ile başlayıp saati 18.40'a getir. Güneşin denize yansımasını görmek için batıya dön. Pist ışıklarını görmek için **R** ile meydana dönüp saati 22.30'a al.
+
+HDR destekli cihazlarda tasarruf kapalıyken parlak ışıkların çevresine hafif bir parıltı eklenir. **F3 → Effects** satırında etkin kenar yumuşatma yöntemi görünür. Tasarruf modunda veya HDR desteği yokken oyun doğrudan ekrana çizilir.
+
 ## Docker olmadan geliştir
 
 Node.js 24 ve npm kuruluysa ilk kurulumda veya `package-lock.json` değiştiğinde `npm ci` çalıştır. Geliştirme sunucusunu başlatmak için şu komutu kullan.

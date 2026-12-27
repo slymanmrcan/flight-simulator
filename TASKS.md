@@ -3,10 +3,10 @@
 ## 📍 KALDIĞIMIZ YER
 | | |
 |---|---|
-| **Şu anki faz** | Faz 3 — Görsel kalite |
-| **Son tamamlanan adım** | **3.6** Gerstner dalgaları, kıyı köpüğü, derinlik rengi ve gökyüzü yansımaları |
-| **Sıradaki adım** | **3.7** Bloom, kenar yumuşatma (SMAA/TAA) ve hafif renk düzenlemesi |
-| **Bekleyen (kullanıcı)** | 3.7 için onay. Hazır GLB isteğe bağlı. Dört yerel uçak uçuşa hazır. |
+| **Şu anki faz** | Faz 3 — Görsel kalite tamamlandı |
+| **Son tamamlanan adım** | **3.7** Hafif parlama, MSAA veya SMAA ile kenar yumuşatma ve renk düzenlemesi |
+| **Sıradaki adım** | **4.1** Kokpit kamerası ve panel göstergeleri |
+| **Bekleyen (kullanıcı)** | Faz 4'e geçiş için onay. Hazır GLB isteğe bağlı. Dört yerel uçak uçuşa hazır. |
 | **Çalıştırma** | [Docker Compose ve Vite komutları](README.md) |
 | **Son güncelleme** | 2026-12-28 |
 
@@ -17,10 +17,10 @@
 Faz 0 Hazırlık        ████████░░ 5/6  (harici GLB isteğe bağlı)
 Faz 1 Oynanabilir     ██████████ 10/10
 Faz 2 Dünya           ██████████ 9/9
-Faz 3 Görsel kalite   █████████░ 6/7
+Faz 3 Görsel kalite   ██████████ 7/7
 Faz 4 Sürükleyicilik  ░░░░░░░░░░ 0/7
 Faz 5 QA              ░░░░░░░░░░ 0/6
-TOPLAM                          30/45
+TOPLAM                          31/45
 ```
 
 ---
@@ -83,13 +83,13 @@ Akrobasiye düz uçuşta, yerden en az 100 m yüksekte ve en az 115 kt hızda ba
 
 Her adımda aynı rotalarda FPS ve p95 kare süresini önceki sürümle karşılaştır. Desteklenen cihazlarda GPU süresini de ölç. Sonuçları `DEVELOPMENT_LOG.md` dosyasına yaz ve sonraki adım için onay bekle.
 
-- [x] 3.1 Renk yönetimi, HDR, tonemap, post-fx zinciri (Three.js OutputPass)
+- [x] 3.1 Renk yönetimi, HDR, ACES ton eşleme ve sRGB çıkışı
 - [x] 3.2 Atmosfer + güneş konumu + gün döngüsü. Takram değerlendirildi, indirme boyutu için sahnenin kendi Rayleigh ve Mie hesabı kullanıldı.
 - [x] 3.3 İki kademeli CSM, yakın ağaç gölgeleri ve uçak temas gölgesi
 - [x] 3.4 Arazi PBR malzemeleri (yükseklik/eğim blend, triplanar, detail normal, anti-tiling)
 - [x] 3.5 Hacimsel bulutlar, arazi gölgeleri ve tasarruf modu için hafif bulut katmanı
 - [x] 3.6 Okyanus yüzeyi (Gerstner dalgaları, Fresnel yansıması, güneş parıltısı, köpük, derinlik rengi)
-- [ ] 3.7 Bloom, AA (SMAA/TAA), hafif grading
+- [x] 3.7 Bloom, kenar yumuşatma (MSAA, desteklenmediğinde SMAA) ve hafif renk düzenlemesi
 
 ## Faz 4 — Sürükleyicilik
 - [ ] 4.1 Kokpit kamerası + panel göstergeleri
