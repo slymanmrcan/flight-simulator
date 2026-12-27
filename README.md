@@ -26,6 +26,12 @@ Pistte **Kıyı slalomu** düğmesine bas veya **P** menüsünden uçağını ve
 
 Kaçırdığın halka kırmızı, geçtiğin halka yeşil işaretlenir. Sekiz halkanın ardından **Tekrar uç** ile başa dönebilir veya uçuşa devam edebilirsin. Serbest akrobasi için **P** menüsünden Şimşek X ve **Kıyı turu** seç. **R** son seçtiğin piste döndürür.
 
+## Bulutların arasında uç
+
+**P → Zirveler** ile 6.330 ft irtifada başla. Tasarruf kapalıyken HDR destekli cihazlarda bulutların içinden geçebilir veya 10.500 ft üzerine tırmanarak tepelerini görebilirsin. Gün batımı renkleri için **P** menüsünde saati 18.45'e getir.
+
+Telefonda tasarruf modu başlangıçta açıktır. Bu modda ve HDR desteği olmayan cihazlarda gökyüzünde daha hafif bir bulut katmanı görünür. Masaüstünde **F3** panelindeki **Clouds** satırından etkin modu kontrol edebilirsin.
+
 ## Docker olmadan geliştir
 
 Node.js 24 ve npm kuruluysa ilk kurulumda veya `package-lock.json` değiştiğinde `npm ci` çalıştır. Geliştirme sunucusunu başlatmak için şu komutu kullan.

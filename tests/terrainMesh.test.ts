@@ -1,5 +1,7 @@
 import { Matrix4, PerspectiveCamera, Raycaster, Texture, Vector3 } from 'three';
 import { expect, it } from 'vitest';
+import { createClouds } from '@/environment/Clouds';
+import { cloudNoise } from '@/environment/cloudNoise';
 import { createDaylight } from '@/environment/Daylight';
 import { createTerrainMesh } from '@/terrain/TerrainMesh';
 import { createWater } from '@/terrain/Water';
@@ -18,11 +20,13 @@ it('culls unseen tiles, keeps near triangles at native scale and reuses instance
   const camera = new PerspectiveCamera(46, 1.6, 0.8, 60000);
   camera.position.set(10, 420, 20);
   camera.lookAt(0, 0, -1200);
+  const { uniforms } = createDaylight();
   const { mesh, update } = createTerrainMesh(
     data,
     new Texture(),
     new Texture(),
-    createDaylight().uniforms.sun,
+    uniforms.sun,
+    createClouds(uniforms, cloudNoise(172)).uniforms,
   );
   update(camera, false);
   const count = mesh.count;

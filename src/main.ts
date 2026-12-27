@@ -285,6 +285,7 @@ async function bootstrap() {
     const stats = sim.stats;
     debug.setExtra('FDM', sim.activeFdm.name);
     debug.setExtra('Color', engine.hdrActive ? 'HDR 11/11/10 · ACES · sRGB' : 'ACES · sRGB');
+    debug.setExtra('Clouds', world.clouds.mesh.visible ? '3B · ⅓ çözünürlük' : 'Hafif');
     const shadow = world.time.sun.shadow;
     debug.setExtra('Shadows', `CSM · 2 × ${shadow.mapSize.x}² · ${shadow.camera.far} m`);
     debug.setExtra('Controls', controls.mode);

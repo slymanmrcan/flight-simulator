@@ -10,6 +10,7 @@ import {
 } from 'three';
 import { WORLD_RUNWAYS } from '@/airports/WorldRunways';
 import { createRunwayMesh } from '@/airports/RunwayMesh';
+import { CLOUD_SPAN, createClouds, type CloudUniforms } from '@/environment/Clouds';
 import { createDaylight, type SkyUniforms } from '@/environment/Daylight';
 import { createGroundTextures } from '@/environment/FlightGround';
 import { createTerrainMesh } from '@/terrain/TerrainMesh';
@@ -17,15 +18,15 @@ import { createWater } from '@/terrain/Water';
 import { createSettlements, isApron } from '@/terrain/Settlements';
 import { createForests } from '@/terrain/Forests';
 import { TerrainEnvironment } from '@/terrain/TerrainEnvironment';
-import type { BakedTerrain } from '@/terrain/terrainData';
+import type { WorldData } from '@/terrain/bakeTerrain';
 import type { Vec3 } from '@/utils/math';
 
-function createSky(light: SkyUniforms) {
+function createSky(light: SkyUniforms, clouds: CloudUniforms) {
   const material = new ShaderMaterial({
     side: BackSide,
     depthWrite: false,
     fog: true,
-    uniforms: { ...UniformsUtils.clone(UniformsLib.fog), ...light },
+    uniforms: { ...UniformsUtils.clone(UniformsLib.fog), ...light, ...clouds },
     vertexShader: `
       varying vec3 ray;
       void main() {
@@ -46,21 +47,9 @@ function createSky(light: SkyUniforms) {
         n += dot(n, n.yzx + 33.33);
         return fract((n.x + n.y) * n.z);
       }
-      float noise(vec2 p) {
-        vec2 i = floor(p), f = fract(p);
-        f = f*f*(3.-2.*f);
-        return mix(mix(hash(i), hash(i+vec2(1,0)), f.x),
-                   mix(hash(i+vec2(0,1)), hash(i+1.), f.x), f.y);
-      }
-      float detail(vec2 p) {
-        float v = 0., a = .51;
-        for (int i=0; i<6; i++) {
-          v += noise(p)*a;
-          p = mat2(1.7,1.2,-1.2,1.7)*p+13.1;
-          a *= .5;
-        }
-        return v;
-      }
+      uniform bool volumetric;
+      uniform sampler2D weather;
+      uniform vec2 cloudOffset;
       void main() {
         vec3 d = normalize(ray);
         float h = max(0.,d.y);
@@ -94,13 +83,21 @@ function createSky(light: SkyUniforms) {
         }
         float visible = smoothstep(-.019,.008,sun.y);
         sky += visible*sunTint*(.022/(r+.003)+22.*(1.-smoothstep(.006,.008,r)));
-        if (h>.02) {
-          vec2 uv=d.xz*vec2(1.25,2.8)/(h+.06);
-          float cloud=detail(uv);
-          float cover=smoothstep(.49,.74,cloud)*smoothstep(.02,.13,h);
-          vec3 billow = vec3(.012,.021,.048)+daylight*mix(vec3(.68,.77,.91),vec3(.27,.35,.48),cover);
-          billow += sunTint*(daylight+twilight)*(.38+glow*2.7)*(1.6-cover);
-          sky=mix(sky,billow,cover*.88);
+        if (h>.015) {
+          // High wisps stay cheap in both modes. Below them the direct path
+          // shades a moving cloud sheet instead of ray marching a volume.
+          vec2 wisps = d.xz*vec2(.42,1.24)/(h+.08) + (cameraPosition.xz+cloudOffset)/${CLOUD_SPAN}.;
+          float cirrus = texture2D(weather,wisps).r*.7 + texture2D(weather,wisps*3.).r*.3;
+          vec3 white = vec3(.018,.031,.06)+daylight*vec3(.56,.7,.88)
+            + sunTint*(daylight+twilight)*(.55+glow*2.7);
+          sky = mix(sky,white,.17*smoothstep(.55,.83,cirrus)*smoothstep(.04,.22,h));
+          if (!volumetric) {
+            vec2 uv = (cameraPosition.xz+cloudOffset+d.xz*max(500.,2100.-altitude)/(h+.018))/${CLOUD_SPAN}.;
+            float cloud = texture2D(weather,uv).r+.24*(texture2D(weather,uv*5.).r-.5);
+            float cover = smoothstep(.5,.72,cloud)*smoothstep(.035,.13,h);
+            float shadow = smoothstep(.52,.75,texture2D(weather,uv+sun.xz*.014).r);
+            sky = mix(sky,white*(1.3-.74*shadow),cover*.93);
+          }
         }
         gl_FragColor=vec4(sky,1.);
         #include <tonemapping_fragment>
@@ -123,7 +120,7 @@ function createSky(light: SkyUniforms) {
   return sky;
 }
 
-export function createFlightScene(scene: Scene, maxAnisotropy: number, data: BakedTerrain) {
+export function createFlightScene(scene: Scene, maxAnisotropy: number, data: WorldData) {
   const time = createDaylight();
   const { sun, ambient, uniforms } = time;
   scene.fog = time.fog;
@@ -131,7 +128,9 @@ export function createFlightScene(scene: Scene, maxAnisotropy: number, data: Bak
   const timings = data.timings;
   let start = performance.now();
   const { fields, detail } = createGroundTextures(maxAnisotropy);
-  const ground = createTerrainMesh(data, fields, detail, uniforms.sun);
+  const clouds = createClouds(uniforms, data);
+  scene.onBeforeRender = (renderer, _, camera) => clouds.render(renderer, camera);
+  const ground = createTerrainMesh(data, fields, detail, uniforms.sun, clouds.uniforms);
   timings.terrainMesh = performance.now() - start;
   start = performance.now();
   const water = createWater(data, detail, uniforms);
@@ -148,10 +147,18 @@ export function createFlightScene(scene: Scene, maxAnisotropy: number, data: Bak
   for (const runway of WORLD_RUNWAYS)
     scene.add(createRunwayMesh(runway, maxAnisotropy, uniforms.daylight));
   timings.markings = performance.now() - start;
-  scene.add(createSky(uniforms), ground.mesh, water.root, settlements.root, forests.root);
+  scene.add(
+    createSky(uniforms, clouds.uniforms),
+    clouds.mesh,
+    ground.mesh,
+    water.root,
+    settlements.root,
+    forests.root,
+  );
 
   return {
     time,
+    clouds,
     timings,
     environment,
     terrain: ground.mesh,
@@ -163,6 +170,7 @@ export function createFlightScene(scene: Scene, maxAnisotropy: number, data: Bak
       if (forests.root.visible) forests.update(position, eco);
       water.update(position, dt);
       time.update(dt);
+      clouds.update(dt);
     },
   };
 }

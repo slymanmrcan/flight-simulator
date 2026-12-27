@@ -175,6 +175,10 @@ try {
   await measure('lake', { x: 6200, y: 1100, z: 5600 }, 0.65);
   await measure('ridge', { x: 2500, y: 1750, z: -3800 }, 0.29);
   await measure('forest', forest);
+  if (args.includes('--clouds')) {
+    await measure('in-cloud', { x: 1450, y: 2040, z: -3500 });
+    await measure('above-cloud', { ...coast, y: 3420 }, 0.53);
+  }
   if (!mobile) {
     await page.keyboard.press('p');
     await page.getByRole('switch').click();

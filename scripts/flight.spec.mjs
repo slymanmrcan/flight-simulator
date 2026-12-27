@@ -164,6 +164,64 @@ test.describe('Çizim yükü', () => {
     expect(samples).toEqual({ paused: true, moving: true, error: 0 });
   });
 
+  test('Bulutlar katmanın altından ve üstünden görünür, duraklatmada sabit kalır', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page.waitForFunction(() => window.__ALTITUDE__?.sim.stats.simTime > 0.5);
+    await page.keyboard.press('p');
+    test.skip(
+      !(await page.evaluate(() => window.__ALTITUDE__.engine.hdrActive)),
+      '3B bulutlar HDR gerektirir',
+    );
+    const samples = await page.evaluate(() => {
+      const { engine, world } = window.__ALTITUDE__;
+      const { camera, renderer } = engine;
+      const gl = renderer.getContext();
+      const { mesh } = world.clouds;
+      function pixels() {
+        engine.draw();
+        const data = new Uint8Array(384 * 192 * 4);
+        gl.readPixels(
+          gl.drawingBufferWidth / 2 - 192,
+          gl.drawingBufferHeight / 2 - 96,
+          384,
+          192,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          data,
+        );
+        return data;
+      }
+      function sample(y, slope) {
+        camera.position.set(-1300, y, 1200);
+        camera.lookAt(-800, y + slope, 350);
+        world.follow(camera.position, camera, false, 0);
+        const cloud = pixels();
+        const paused = pixels();
+        mesh.layers.disable(0);
+        const clear = pixels();
+        mesh.layers.enable(0);
+        return {
+          stable: cloud.every((v, i) => v === paused[i]),
+          visible: cloud.some((v, i) => Math.abs(v - clear[i]) > 12),
+        };
+      }
+      return {
+        below: sample(640, 300),
+        above: sample(3420, -350),
+        sky: sample(3420, 300),
+        error: gl.getError(),
+      };
+    });
+    expect(samples).toEqual({
+      below: { stable: true, visible: true },
+      above: { stable: true, visible: true },
+      sky: { stable: true, visible: false },
+      error: 0,
+    });
+  });
+
   test('HDR tamponu duraklatmada yeniden boyutlanır ve tasarruf modunda serbest kalır', async ({
     page,
   }) => {
@@ -176,6 +234,7 @@ test.describe('Çizim yükü', () => {
         const { shadow } = world.time.sun;
         return {
           hdr: engine.hdrActive,
+          clouds: world.clouds.mesh.visible,
           atlas: [shadow.map.width, shadow.map.height],
           cascades: shadow.getViewportCount(),
           textures: renderer.info.memory.textures,
@@ -190,6 +249,7 @@ test.describe('Çizim yükü', () => {
     const initial = await output();
     expect(initial).toMatchObject({
       hdr: supported,
+      clouds: supported,
       canvas: true,
       error: 0,
       cascades: 2,
@@ -204,8 +264,10 @@ test.describe('Çizim yükü', () => {
       expect(await output()).toEqual({
         ...initial,
         hdr: false,
+        clouds: false,
         atlas: [1536, 768],
-        textures: initial.textures - Number(supported),
+        // Release HDR, both cloud targets and the 3D density texture.
+        textures: initial.textures - 4 * Number(supported),
       });
       await power.click();
       expect(await output()).toEqual(initial);
@@ -226,6 +288,7 @@ test.describe('Çizim yükü', () => {
     const overlay = page.locator('.debug-overlay');
     await expect(overlay).toContainText('ACES · sRGB');
     await expect(overlay).not.toContainText('HDR');
+    await expect(overlay).toContainText('Hafif');
     const { calls, error } = await page.evaluate(() => {
       const { renderer } = window.__ALTITUDE__.engine;
       return { calls: renderer.info.render.calls, error: renderer.getContext().getError() };

@@ -48,7 +48,7 @@ GTX 1650 / Ryzen 5500U üzerinde ölçüm yapamam. Bu Mac'te ölçüm yapılacak
 | D1 | FDM | ✅ **Karar verildi (1.3):** `@0x62/jsbsim-wasm` (120 Hz'de ~13.5 µs/adım, LGPL-2.1) + kendi orijinal clean-room C172 XML tanımımız (upstream GPL XML'ler kullanılmaz). `FlightDynamics` arayüzü korunur. |
 | D2 | Arazi kaynağı | Tamamen prosedürel (seed) + offline bake edilmiş heightmap (Float16, worker'da). Gerçek DEM opsiyonel ileri adım. |
 | D3 | Dünya ölçeği | 40×40 km, chunk 1 km, quadtree LOD; floating origin kamerada. |
-| D4 | Bulut | Takram clouds (High/Ultra) + ucuz 2.5B billboard/impostor bulut (Low/Medium). |
+| D4 | Bulut | 3.5'te mevcut Three.js sahnesi ve yerel metre koordinatları kullanıldı. Dengeli HDR modunda düşük çözünürlüklü hacimsel çizim ve önceki kareden örnekleme, tasarrufta ve HDR desteği yokken gökyüzünde hareketli bir katman var. Takram ve ek doku indirmeleri gerekmedi. |
 | D5 | Ses | Prosedürel sentez (Web Audio) + bulunursa CC0 kayıtlar (motor, rüzgar). |
 | D6 | UI | Saf TS + CSS, framework yok. |
 | D7 | Asset deposu | Orijinaller `assets-src/` (git'e girmez, LFS opsiyonel), optimize edilmiş çıktılar `public/assets/`. |

@@ -15,6 +15,7 @@ import {
   type PerspectiveCamera,
   type Texture,
 } from 'three';
+import { CLOUD_SPAN, type CloudUniforms } from '@/environment/Clouds';
 import type { SkyUniforms } from '@/environment/Daylight';
 import { FIELDS_M } from '@/environment/FlightGround';
 import { GRID, HALF, STEP, STRIDE, type BakedTerrain } from '@/terrain/terrainData';
@@ -62,6 +63,7 @@ export function createTerrainMesh(
   fields: Texture,
   detail: Texture,
   sun: SkyUniforms['sun'],
+  clouds: CloudUniforms,
 ) {
   const heights = new DataTexture(data.heights, STRIDE, STRIDE, RedFormat, FloatType);
   heights.needsUpdate = true;
@@ -80,6 +82,7 @@ export function createTerrainMesh(
       fields: { value: fields },
       detail: { value: detail },
       sun,
+      ...clouds,
       balanced,
       split,
     });
@@ -91,6 +94,9 @@ export function createTerrainMesh(
       uniform highp sampler2D heights;
       uniform float split;
       uniform vec3 sun;
+      uniform bool volumetric;
+      uniform sampler2D weather;
+      uniform vec2 cloudOffset;
       uniform bool balanced;
       varying float sunlight;
       varying vec2 groundXZ;
@@ -139,6 +145,13 @@ export function createTerrainMesh(
         ivec2 odd = ivec2(round(position.xz*${CELLS}.0)) & ivec2(1);
         ivec2 delta = ivec2(odd.x,-odd.y)*int(round(size/${STEP * CELLS}.0));
         y = mix(y,0.5*(altitude(p+delta)+altitude(p-delta)),morph);
+      }
+      // Project the same moving weather field along the sun, once per vertex.
+      if (volumetric && sun.y>.06 && y<2050.) {
+        vec2 projected = groundXZ + cloudOffset + sun.xz*((2050.-y)/sun.y);
+        float cover = textureLod(weather,projected/${CLOUD_SPAN}.,0.).r;
+        sunlight *= 1.-.51*smoothstep(.52,.75,cover)*smoothstep(.06,.24,sun.y)
+                     *(1.-smoothstep(1550.,2050.,y));
       }
       elevation = y;
       vec3 objectNormal = normalize(vec3(

@@ -484,3 +484,31 @@ Denizde iki yönde ilerleyen dalgalar, güneş yansımaları ve kıyıda parçal
 Dengeli modda arazi çizilirken güneş yönünde 160–2560 m arasında beş yükseklik örneği alınıyor. Sırtların arkasında doğrudan ışık azalıyor. Ağaçların zemin gölgeleri 620 m’ye kadar uzanıyor. Tasarruf modunda bu iki işlem kapalı. Yeni doku dosyası eklenmedi. Aynı yerel Node.js sürümünde çevrimdışı paketin gzip toplamı 796.015 bayttan 797.355 bayta çıktı.
 
 Apple M4 ve Chromium ile 1920×1200 çizim tamponunda C172 slalom, kıyı, göl, dağ ve orman rotalarında 60,0–60,2 FPS görüldü. Kare süresinin 95. yüzdelik değeri 17,6–18,0 ms, fizik 120 Hz idi. İlk slalom ölçümünde ortanca GPU süresi 3,23 ms’den 3,84 ms’ye çıktı. `0d98cab` ve yeni sürümle dönüşümlü dörder koşuda tur medyanlarının ortalaması sırasıyla 3,78 ve 3,83 ms oldu. Aynı bilgisayardaki 844×390 dokunmatik emülasyonda tasarruf modu yaklaşık 30, dengeli mod yaklaşık 60 FPS verdi. Fiziksel telefon ölçümü yapılmadı.
+
+## 2026-12-28 — 3.5 Hacimsel bulutlar
+
+Dengeli HDR modunda 1.570–3.200 m aralığında rüzgârla sürüklenen parçalı bulutlar var. Arazi işçisi bir kez 256² Perlin örtü haritası ve 64³ Worley dokusu hazırlıyor. M4 masaüstü ölçümünde bu işlem 23,2 ms sürdü. Mevcut Three.js sahnesiyle ve yerel metre koordinatlarıyla çalışıyor. Ek paket veya indirilecek doku yok. Yerel derlemenin çevrimdışı gzip toplamı 797.355 bayttan 800.513 bayta çıktı.
+
+Işınlar her eksende çizim boyutunun üçte birinde en fazla 36 adımda örnekleniyor. Yoğun bölgelerde işlem erken bitiyor. Önceki karenin örnekleri kamera hareketine ve rüzgâra göre yeni kareye taşınıyor. Konum ve saat sıçramalarında, boyut ve güç modu değişimlerinde geçmiş temizleniyor. Güneşe doğru iki yoğunluk örneği bulutun kendi gölgesini veriyor. Dağlar ve uçak ile örtüşmede her ışın için opaklık ağırlıklı tek mesafe kullanılıyor. Dağların bulutla kesiştiği yerlerde bu yaklaşık hesap görünür olabilir. Araziye düşen yumuşak gölge aynı örtü haritasından hesaplanıyor.
+
+Tasarrufta ve HDR desteği yokken gökyüzünde hareketli, güneşe göre aydınlatılan bir katman kullanılıyor. Bu modda hacim ve araziye düşen bulut gölgeleri kapalı. F3 panelinde etkin seçenek görünüyor. Bulutlar oyun durduğunda duruyor. Güneş saatini hızlandırmak rüzgârı hızlandırmıyor. Uçuş fiziği değişmedi.
+
+Apple M4, Chromium, C172. Aynı rotalar için `ae50285` ile yeni sürüm karşılaştırıldı. Dengeli modda 1920 × 1200, tasarrufta 1280 × 800 çizim tamponu kullanıldı. İlk iki sayısal sütunda önceki ve yeni kare hızları, sonraki sütunlarda önceki ve yeni süreler bulunuyor.
+
+| Rota | Önce FPS | 3.5 FPS | p95 ms | Ortanca GPU ms |
+| --- | ---: | ---: | ---: | ---: |
+| Kıyı slalomu | 60,0 | 60,1 | 18,1 → 17,8 | 3,75 → 3,96 |
+| Kıyı | 60,3 | 60,2 | 17,9 → 17,7 | 3,77 → 3,69 |
+| Göl | 60,1 | 60,0 | 17,9 → 17,9 | 3,23 → 3,42 |
+| Dağ | 60,1 | 60,3 | 17,7 → 17,8 | 3,24 → 3,39 |
+| Orman | 60,1 | 60,3 | 17,9 → 17,7 | 3,60 → 3,72 |
+| Bulut içi | — | 60,1 | 17,7 | 3,58 |
+| Bulut üstü | — | 60,1 | 17,7 | 3,28 |
+| Orman, tasarruf | 30,1 | 30,2 | 34,4 → 34,5 | 1,55 → 1,85 |
+| Kıyı, tasarruf | 30,3 | 30,2 | 34,7 → 34,4 | 1,82 → 1,74 |
+
+Dengeli moddaki beş ortak rotanın ortanca GPU sürelerinin ortalaması 3,52 ms'den 3,64 ms'ye çıktı. Hacimsel çizim iki ek çizim çağrısı kullanıyor. Tasarrufta çağrı sayısı değişmedi. Kısa ölçümlerde işletim sistemi ve GPU yükü süreleri etkileyebilir.
+
+Aynı M4 üzerinde 844 × 390 dokunmatik Chromium emülasyonunda dengeli modda kıyı, göl, dağ ve orman 60,2–60,3 FPS'den 60,1–60,2 FPS'ye, p95 aralığı 17,7–18,1 ms'den 17,7–18,3 ms'ye geldi. GPU medyanları 2,25–2,60 ms ve 2,36–2,76 ms idi. Bulut içinde 60,2 FPS, üstünde 60,1 FPS görüldü. Tasarrufta slalom, kıyı ve orman 30,1–30,3 FPS verdi. Fizik her iki ekranda da yaklaşık 120 Hz'de kaldı. Fiziksel telefon ölçümü yapılmadı.
+
+Prettier, ESLint, TypeScript kontrolü, 106 Vitest testi, üretim derlemesi ve 12 Playwright senaryosu geçti. Yerel Docker sürümünde F3 panelinde 3B bulutlar görüldü. Çevrimdışı dokunmatik emülasyonda slalom, uçak değişimi, tono ve Toros ST ile kalkış geçti. Sekiz sahnenin önceki ve yeni görüntüleri yerel `screenshots/clouds/comparison.html` dosyasında karşılaştırılabilir. Bu dosya Git dışında tutuluyor.
