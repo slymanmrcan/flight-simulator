@@ -48,6 +48,8 @@ try {
   const rows = [];
   async function measure(name, position, heading = 0, layers = 3) {
     if (position) {
+      // Clear the course, camera and HUD clocks before resetting flight time.
+      await page.keyboard.press('r');
       await page.evaluate(
         ({ position, heading, layers }) => {
           const { sim, world } = window.__ALTITUDE__;
@@ -153,6 +155,9 @@ try {
       });
   }
   await measure('park');
+  await page.locator('#quick-slalom').click();
+  await page.locator('#course').waitFor();
+  await measure('slalom');
   const coast = { x: -1300, y: 640, z: 1200 };
   const forest = { x: 10200, y: 690, z: -3600 };
   if (mobile) {

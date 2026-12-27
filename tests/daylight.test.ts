@@ -15,13 +15,15 @@ describe('local summer daylight', () => {
 
   it('updates light, twilight and haze together without replacing the uniforms', () => {
     const time = createDaylight();
-    const { daylight, twilight, sun } = time.uniforms;
+    const { daylight, twilight, sun, horizonTint } = time.uniforms;
     time.setTime(720);
     const intensity = time.ambient.intensity;
     const fog = time.fog.color.clone();
     expect(daylight.value).toBe(1);
     time.setTime(19 * 60);
     expect(twilight.value).toBeGreaterThan(0.9);
+    expect(horizonTint.value).toBe(time.fog.color);
+    expect(horizonTint.value.r).toBeGreaterThan(fog.r);
     time.setTime(0);
     expect(daylight.value).toBe(0);
     expect(twilight.value).toBe(0);

@@ -476,3 +476,11 @@ Her halkanın düzlemi ile uçağın iki kare arasındaki yolunun kesişimi kont
 Dört uçakla JSBSim denemelerinde yalnızca sağ ve sol oklarla sekiz halka geçildi. Chromium’da C172 ile yön göstergesi takip edilerek 8/8 tamamlandı, tekrar uçuş ve piste dönüş doğrulandı. 568×320 ve 844×390 dokunmatik ekranlarda menü kontrol edildi. Yerel Docker servisi güncellendi. Çevrimdışı telefon emülasyonunda slalom, ilk halka, serbest uçuşa dönüş ve kalkış geçti. Dış sunucuya yayın yapılmadı.
 
 Prettier, ESLint, tip kontrolü, 104 Vitest testi ve üretim derlemesi geçti. Playwright turunda 10 testten 9’u geçti. C172 kalkış ve iniş senaryosu, geliştirme sunucusundaki Three.js isteğinin kesilmesi nedeniyle ağ kontrolünde kaldı. Tek başına tekrar çalıştırılınca geçti.
+
+## 2026-12-27 — Deniz, arazi ve gün ışığı
+
+Denizde iki yönde ilerleyen dalgalar, güneş yansımaları ve kıyıda parçalı köpük için mevcut arazi dokusu kullanılıyor. Göl ve nehir daha sakin. Dalgalar uçuşla duruyor ve günün saatini hızlandırınca aynı hızda kalıyor. Su seviyesi ve uçuş fiziği değişmedi. Kıyıya ıslak kum, tarlalara farklı genişliklerde ekim şeritleri, dik yamaçlara eğimli kaya katmanları eklendi.
+
+Dengeli modda arazi çizilirken güneş yönünde 160–2560 m arasında beş yükseklik örneği alınıyor. Sırtların arkasında doğrudan ışık azalıyor. Ağaçların zemin gölgeleri 620 m’ye kadar uzanıyor. Tasarruf modunda bu iki işlem kapalı. Yeni doku dosyası eklenmedi. Aynı yerel Node.js sürümünde çevrimdışı paketin gzip toplamı 796.015 bayttan 797.355 bayta çıktı.
+
+Apple M4 ve Chromium ile 1920×1200 çizim tamponunda C172 slalom, kıyı, göl, dağ ve orman rotalarında 60,0–60,2 FPS görüldü. Kare süresinin 95. yüzdelik değeri 17,6–18,0 ms, fizik 120 Hz idi. İlk slalom ölçümünde ortanca GPU süresi 3,23 ms’den 3,84 ms’ye çıktı. `0d98cab` ve yeni sürümle dönüşümlü dörder koşuda tur medyanlarının ortalaması sırasıyla 3,78 ve 3,83 ms oldu. Aynı bilgisayardaki 844×390 dokunmatik emülasyonda tasarruf modu yaklaşık 30, dengeli mod yaklaşık 60 FPS verdi. Fiziksel telefon ölçümü yapılmadı.

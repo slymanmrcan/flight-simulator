@@ -43,7 +43,13 @@ it('streams deterministic groves, keeps approaches clear and reduces instances i
   expect(first.every(([x, y, z]) => y === 20 && !built(x) && y > sample(water, x, z))).toBe(true);
   const lod = new Set(tiles.filter((m) => m.visible).map((m) => m.geometry.drawRange.count));
   expect(lod.size).toBeGreaterThan(1);
+  // At this altitude the single base card still casts a ground shadow.
+  update({ ...home, y: 550 }, false);
+  const overhead = tiles.filter((m) => m.visible && m.geometry.drawRange.count === 24);
+  expect(overhead.length).toBeGreaterThan(0);
+  expect(overhead.every((m) => m.geometry.groups[0].count === 6)).toBe(true);
   update(home, true);
+  expect(tiles.every((m) => !m.visible || m.geometry.drawRange.count <= 18)).toBe(true);
   expect(stems().length).toBeLessThan(first.length);
   for (const { center, headingRad, lengthM } of WORLD_RUNWAYS) {
     update(center, false);

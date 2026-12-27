@@ -80,7 +80,8 @@ function createSky(light: SkyUniforms) {
         sky *= daylight * (1.-.75*twilight)*(.55+.45*smoothstep(.015,.4,h));
         float r = length(d-sun);
         float glow = exp(-4.6*r);
-        sky += vec3(1.38,.63,.135)*daylight*exp(-12.*h);
+        // Warm haze is strongest towards the sun. Keep the opposite horizon blue.
+        sky += mix(vec3(.12,.21,.3),vec3(1.38,.63,.135),glow) * daylight*exp(-12.*h);
         sky += twilight*(vec3(.58,.117,.055)+vec3(3.4,.61,.049)*glow)*exp(-6.*h);
         sky += vec3(.007,.016,.048)*(1.-daylight)*exp(-2.*h);
         if(sun.y < -.04 && h > .025) {
@@ -97,8 +98,8 @@ function createSky(light: SkyUniforms) {
           vec2 uv=d.xz*vec2(1.25,2.8)/(h+.06);
           float cloud=detail(uv);
           float cover=smoothstep(.49,.74,cloud)*smoothstep(.02,.13,h);
-          vec3 billow = vec3(.012,.021,.048)+daylight*vec3(.54,.62,.77);
-          billow += sunTint*(daylight+twilight)*(.32+glow*2.7)*(1.6-cover);
+          vec3 billow = vec3(.012,.021,.048)+daylight*mix(vec3(.68,.77,.91),vec3(.27,.35,.48),cover);
+          billow += sunTint*(daylight+twilight)*(.38+glow*2.7)*(1.6-cover);
           sky=mix(sky,billow,cover*.88);
         }
         gl_FragColor=vec4(sky,1.);
@@ -130,7 +131,7 @@ export function createFlightScene(scene: Scene, maxAnisotropy: number, data: Bak
   const timings = data.timings;
   let start = performance.now();
   const { fields, detail } = createGroundTextures(maxAnisotropy);
-  const ground = createTerrainMesh(data, fields, detail);
+  const ground = createTerrainMesh(data, fields, detail, uniforms.sun);
   timings.terrainMesh = performance.now() - start;
   start = performance.now();
   const water = createWater(data, detail, uniforms);
@@ -160,7 +161,7 @@ export function createFlightScene(scene: Scene, maxAnisotropy: number, data: Bak
     follow(position: Readonly<Vec3>, camera: PerspectiveCamera, eco: boolean, dt: number) {
       ground.update(camera, eco);
       if (forests.root.visible) forests.update(position, eco);
-      water.ocean.position.set(position.x, 0, position.z);
+      water.update(position, dt);
       time.update(dt);
     },
   };

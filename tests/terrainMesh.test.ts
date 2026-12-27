@@ -18,7 +18,12 @@ it('culls unseen tiles, keeps near triangles at native scale and reuses instance
   const camera = new PerspectiveCamera(46, 1.6, 0.8, 60000);
   camera.position.set(10, 420, 20);
   camera.lookAt(0, 0, -1200);
-  const { mesh, update } = createTerrainMesh(data, new Texture(), new Texture());
+  const { mesh, update } = createTerrainMesh(
+    data,
+    new Texture(),
+    new Texture(),
+    createDaylight().uniforms.sun,
+  );
   update(camera, false);
   const count = mesh.count;
   const matrix = new Matrix4();

@@ -25,6 +25,7 @@ const GROVES = 380;
 const MAX_TREES = 17;
 const RADIUS = 4;
 const CLOSE_RANGE = 350;
+const SHADOW_RANGE = 620;
 const DISTANCE_SPREAD = 0.63;
 const MARGIN = 60; // Grove radius plus the overhang of a crown.
 
@@ -129,6 +130,7 @@ function forestMaterial(light: SkyUniforms) {
         vec2 forward = normalize(eye.xz + vec2(.0001));
         vec2 right = vec2(forward.y, -forward.x);
         vec2 axis = position.z == 0. ? right : .5 * right + .866 * position.z * forward;
+        tint *= .72 + .56 * position.y + .58 * position.x * dot(axis, sun.xz);
         float limit = range * (1. - ${DISTANCE_SPREAD} * slopeRank.z);
         float size = 1. - smoothstep(.74 * limit, limit, d);
         if (position.z != 0.) size *= 1. - smoothstep(180., ${CLOSE_RANGE}.0, d);
@@ -175,7 +177,7 @@ function contactMaterial(light: SkyUniforms, trees: DataTexture) {
       uniform vec3 sun;
       void main() {
         float h = abs(tree.w);
-        float fade = 1. - smoothstep(180.,${CLOSE_RANGE}.0,distance(cameraPosition, tree.xyz));
+        float fade = 1. - smoothstep(280.,${SHADOW_RANGE}.0,distance(cameraPosition, tree.xyz));
         vec3 source = sun.y < 0. ? -sun : sun;
         vec2 axis = normalize(-source.xz);
         float pine = step(tree.w, 0.);
@@ -347,7 +349,10 @@ export function createForests(
           const near = Math.max(0, Math.sqrt(d2 + dy * dy) - 40); // Allow for the chase camera.
           if (near >= range) continue;
           mesh.visible = true;
-          mesh.geometry.setDrawRange(0, near < CLOSE_RANGE ? (eco ? 18 : 24) : 6);
+          // Keep the cheap ground shadow a little longer than the two extra crown cards.
+          const crown = near < CLOSE_RANGE ? 18 : 6;
+          mesh.geometry.groups[0].count = crown;
+          mesh.geometry.setDrawRange(0, !eco && near < SHADOW_RANGE ? 24 : crown);
           const density = Math.min(eco ? 0.65 : 1, (1 - near / range) / DISTANCE_SPREAD + 0.01);
           mesh.geometry.instanceCount = Math.ceil(tile.count * density);
         }

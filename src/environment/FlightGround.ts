@@ -25,7 +25,17 @@ function paintFields(ctx: CanvasRenderingContext2D, random: () => number): void 
   ctx.fillStyle = '#697344';
   ctx.fillRect(-FIELDS_M / 2, -FIELDS_M / 2, FIELDS_M, FIELDS_M);
 
-  const crops = ['#79844a', '#506639', '#969054', '#798554', '#a48c5b', '#667942', '#4e603b'];
+  const crops = [
+    '#80874d',
+    '#48663c',
+    '#a59659',
+    '#7a8659',
+    '#96744e',
+    '#687943',
+    '#516542',
+    '#ba9d65',
+    '#888354',
+  ];
   // Shared corners keep neighbouring parcels joined, with different widths and planting angles.
   const corners = Array.from({ length: 22 }, (_, j) =>
     Array.from({ length: 26 }, (_, i) => ({
@@ -52,24 +62,26 @@ function paintFields(ctx: CanvasRenderingContext2D, random: () => number): void 
       ctx.translate(a.x, a.y);
       ctx.rotate(Math.atan2(b.y - a.y, b.x - a.x));
       if (random() > 0.5) ctx.rotate(Math.PI / 2);
-      if ((i + j) % 3 !== 0) {
-        const edge = 170 + Math.sin(i * 7 + j * 13) * 75;
-        ctx.fillStyle = crops[(i * 3 + j) % crops.length];
-        ctx.fillRect(edge, -530, 620, 1100);
-        ctx.fillStyle = 'rgba(34,52,21,.4)';
-        ctx.fillRect(edge - 2, -530, 5, 1100);
+      // Keep some pastures intact, split others into long strips following the rows.
+      const strips = (i * 7 + j * 3) % 4;
+      for (let k = 1; k <= strips; k++) {
+        const edge = (390 * k) / (strips + 1) + Math.sin(i * 7 + j * 13 + k) * 34;
+        ctx.fillStyle = crops[(i * 3 + j + k * 5) % crops.length];
+        ctx.fillRect(edge, -750, 750, 1500);
+        ctx.fillStyle = 'rgba(48,57,24,.42)';
+        ctx.fillRect(edge - 2, -750, 4, 1500);
       }
-      const row = 11 + random() * 16;
-      ctx.fillStyle = 'rgba(30,42,14,.10)';
-      for (let x = -750; x < 750; x += row) ctx.fillRect(x, -750, row * 0.45, 1500);
-      ctx.fillStyle = 'rgba(228,204,150,.18)';
-      for (let x = -750; x < 750; x += row) ctx.fillRect(x, -750, 1.6, 1500);
+      const row = 10 + random() * 14;
+      ctx.fillStyle = 'rgba(30,42,14,.14)';
+      for (let x = -750; x < 750; x += row) ctx.fillRect(x, -750, row * 0.35, 1500);
+      ctx.fillStyle = 'rgba(228,204,150,.28)';
+      for (let x = -750; x < 750; x += row * 3) ctx.fillRect(x, -750, 3, 1500);
       ctx.restore();
-      ctx.strokeStyle = 'rgba(40,58,30,0.55)';
-      ctx.lineWidth = 5 + random() * 8;
+      ctx.strokeStyle = 'rgba(40,58,30,0.38)';
+      ctx.lineWidth = 3 + random() * 5;
       ctx.stroke();
       ctx.lineWidth *= 1.7;
-      ctx.strokeStyle = 'rgba(28,50,24,0.28)';
+      ctx.strokeStyle = 'rgba(28,50,24,0.22)';
       ctx.setLineDash([17, 11, 9, 4, 23, 20, 32, 7]);
       ctx.stroke();
       ctx.setLineDash([]);
@@ -79,8 +91,8 @@ function paintFields(ctx: CanvasRenderingContext2D, random: () => number): void 
         if (i % 4 === 0) ctx.lineTo(a.x, a.y);
         else ctx.moveTo(a.x, a.y);
         if (j % 3 === 0) ctx.lineTo(b.x, b.y);
-        ctx.strokeStyle = '#b4a479';
-        ctx.lineWidth = 6;
+        ctx.strokeStyle = '#c6ac77';
+        ctx.lineWidth = 5;
         ctx.stroke();
       }
     }

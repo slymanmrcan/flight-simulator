@@ -15,6 +15,7 @@ import {
   type PerspectiveCamera,
   type Texture,
 } from 'three';
+import type { SkyUniforms } from '@/environment/Daylight';
 import { FIELDS_M } from '@/environment/FlightGround';
 import { GRID, HALF, STEP, STRIDE, type BakedTerrain } from '@/terrain/terrainData';
 
@@ -56,7 +57,12 @@ function buildTree(heights: Float32Array, ix: number, iz: number, cells: number)
   };
 }
 
-export function createTerrainMesh(data: BakedTerrain, fields: Texture, detail: Texture) {
+export function createTerrainMesh(
+  data: BakedTerrain,
+  fields: Texture,
+  detail: Texture,
+  sun: SkyUniforms['sun'],
+) {
   const heights = new DataTexture(data.heights, STRIDE, STRIDE, RedFormat, FloatType);
   heights.needsUpdate = true;
   const paint = new DataTexture(data.colors, STRIDE, STRIDE);
@@ -65,7 +71,7 @@ export function createTerrainMesh(data: BakedTerrain, fields: Texture, detail: T
   paint.magFilter = LinearFilter;
   paint.needsUpdate = true;
   const split = { value: 2.7 };
-  const triplanar = { value: true };
+  const balanced = { value: true };
   const material = new MeshStandardMaterial({ polygonOffset: true, polygonOffsetUnits: 4 });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
@@ -73,7 +79,8 @@ export function createTerrainMesh(data: BakedTerrain, fields: Texture, detail: T
       paint: { value: paint },
       fields: { value: fields },
       detail: { value: detail },
-      triplanar,
+      sun,
+      balanced,
       split,
     });
     // A single unit grid covers all LODs. At the split radius, collapse odd
@@ -83,10 +90,27 @@ export function createTerrainMesh(data: BakedTerrain, fields: Texture, detail: T
       `
       uniform highp sampler2D heights;
       uniform float split;
+      uniform vec3 sun;
+      uniform bool balanced;
+      varying float sunlight;
       varying vec2 groundXZ;
       varying float elevation;
       float altitude(ivec2 p) {
         return texelFetch(heights,clamp(p,ivec2(0),ivec2(${GRID})),0).r;
+      }
+      // Sample the same diagonal as the ground mesh so shadows move smoothly
+      // when the solar direction crosses a grid cell.
+      float terrainHeight(vec2 p) {
+        ivec2 base = ivec2(floor(p));
+        vec2 f = fract(p);
+        int stepDir = 1;
+        if (f.x+f.y>1.) {
+          base += ivec2(1);
+          f = 1.-f;
+          stepDir = -1;
+        }
+        return (1.-f.x-f.y)*altitude(base) + f.x*altitude(base+ivec2(stepDir,0))
+          + f.y*altitude(base+ivec2(0,stepDir));
       }
     ` +
       shader.vertexShader
@@ -97,6 +121,18 @@ export function createTerrainMesh(data: BakedTerrain, fields: Texture, detail: T
       float size = instanceMatrix[0][0];
       ivec2 p = ivec2(round((groundXZ+${HALF}.0)/${STEP}.0));
       float y = altitude(p);
+      // Approximate the mountain horizon once per vertex, outside the local shadow atlas.
+      sunlight = 1.;
+      if (balanced && sun.y>0. && sun.y<.85) {
+        float horizontal = length(sun.xz);
+        vec2 ray = sun.xz/horizontal;
+        float horizon = 0.;
+        for (float cells=4.; cells<=64.; cells*=2.) {
+          float rise = terrainHeight(vec2(p)+ray*cells)-y;
+          horizon = max(horizon,rise/(cells*${STEP}.0));
+        }
+        sunlight -= .86*smoothstep(-.04,.14,horizon-sun.y/horizontal)*(1.-smoothstep(.65,.85,sun.y));
+      }
       float d = distance(groundXZ,cameraPosition.xz) / size;
       float morph = smoothstep(split + 1.42, split*2., d);
       if(morph>0.) {
@@ -119,7 +155,8 @@ export function createTerrainMesh(data: BakedTerrain, fields: Texture, detail: T
       uniform sampler2D paint;
       uniform sampler2D fields;
       uniform sampler2D detail;
-      uniform bool triplanar;
+      uniform bool balanced;
+      varying float sunlight;
       varying vec2 groundXZ;
       varying float elevation;
     ` +
@@ -134,7 +171,8 @@ export function createTerrainMesh(data: BakedTerrain, fields: Texture, detail: T
       mat2 rotateUV = mat2(.8,.6,-.6,.8);
       vec4 broad = texture2D(detail,rotateUV*groundXZ/2137.);
       vec4 fine = texture2D(detail,(groundXZ+elevation*vec2(.31,-.68))/73.);
-      vec3 p = vec3(groundXZ.x,elevation,groundXZ.y)/530.;
+      // Compress the vertical scale of the side projections into tilted rock strata.
+      vec3 p = vec3(groundXZ.x,elevation*2.7+dot(groundXZ,vec2(.22,-.15)),groundXZ.y)/530.;
       p += (broad.g-.5)*vec3(.075,.042,-.06);
       vec4 top = texture2D(detail,p.xz);
       float relief = top.g;
@@ -143,7 +181,7 @@ export function createTerrainMesh(data: BakedTerrain, fields: Texture, detail: T
       // selection across the branch. Fade to the top projection before skipping it.
       vec3 dx = dFdx(p), dy = dFdy(p);
       float side = (1.-smoothstep(.84,.98,n.y))*(1.-smoothstep(3200.,6000.,vViewPosition.z));
-      if (triplanar && side > 0.) {
+      if (balanced && side > 0.) {
         vec4 east = textureGrad(detail,p.zy,dx.zy,dy.zy);
         vec4 north = textureGrad(detail,p.xy,dx.xy,dy.xy);
         vec3 w = mix(vec3(0.,1.,0.),n*n,side);
@@ -153,24 +191,26 @@ export function createTerrainMesh(data: BakedTerrain, fields: Texture, detail: T
       }
 
       float variation = (broad.g-.5)*.55 + (relief-.5)*.9 + (fine.g-.5)*.36;
-      float rock = smoothstep(.12,.83,biome.r+variation*.66);
+      float rock = smoothstep(.14,.78,biome.r+variation*.75);
       float cover = biome.b*2.-1.;
-      float sand = smoothstep(.03,.95,-cover);
-      float snow = smoothstep(.08,.85,cover*(1.-variation*1.35)-(1.-n.y)*.44);
-      vec3 soil = mix(vec3(.043,.078,.029),vec3(.107,.125,.049),smoothstep(.28,.72,broad.g));
-      vec3 stone = mix(vec3(.114,.106,.092),vec3(.34,.313,.265),smoothstep(.18,.81,relief));
+      float sand = smoothstep(.08,.83,-cover*(1.+variation*.85));
+      float snow = smoothstep(.12,.8,cover*(1.-variation*1.7)-(1.-n.y)*.55);
+      float dry = smoothstep(.24,.8,broad.g+.36*(top.g-.5)+.22*n.z);
+      vec3 soil = mix(vec3(.033,.073,.033),vec3(.17,.143,.062),dry);
+      vec3 stone = mix(vec3(.086,.09,.088),vec3(.32,.293,.245),smoothstep(.16,.82,relief));
       vec3 land = mix(soil,stone,rock)*biome.g*2.;
-      land = mix(land,vec3(.58,.47,.29),sand);
+      float wet = sand*(1.-smoothstep(.08,.82,elevation+.75*variation));
+      land = mix(land,vec3(.51,.412,.26)*(1.-.45*wet),sand);
       land = mix(land,vec3(.79,.85,.93),snow);
 
       vec2 strip = groundXZ-vec2(0.,-750.);
-      vec2 fieldUV = strip*vec2(1.,-1.)/${FIELDS_M}.0+.5;
+      vec2 fieldUV = (strip+vec2(broad.g-.5,top.g-.5)*7.)*vec2(1.,-1.)/${FIELDS_M}.0+.5;
       vec2 fx = dFdx(fieldUV), fy = dFdy(fieldUV);
       if (biome.a > 0.) {
         vec3 crop = textureGrad(fields,fieldUV,fx,fy).rgb;
         float border = max(abs(strip.x)-96.,abs(strip.y)-822.);
         crop = mix(vec3(.13,.177,.052),crop,smoothstep(0.,18.,border));
-        land = mix(land,crop,biome.a);
+        land = mix(land,crop,biome.a*(1.-sand));
       }
       float exposed = rock*(1.-snow);
       diffuseColor.rgb = land*(1.+variation*mix(.48,.82,exposed)+(fine.r-.5)*.35);
@@ -178,15 +218,24 @@ export function createTerrainMesh(data: BakedTerrain, fields: Texture, detail: T
         )
         .replace(
           '#include <roughnessmap_fragment>',
-          'float roughnessFactor = .95 - exposed*.24 - sand*.12 - snow*.32;',
+          'float roughnessFactor = .95 - exposed*.24 - wet*.4 - snow*.32;',
         )
         .replace(
           '#include <normal_fragment_maps>',
           `
       gradient *= .39 + 1.25*exposed;
       gradient.xz += (fine.ba-.5)*.4 + (broad.ba-.5)*rotateUV*.46;
+      gradient *= 1.-.64*sand;
       gradient -= n*dot(n,gradient);
       normal = normalize(normal + mat3(viewMatrix)*gradient);
+    `,
+        )
+        .replace(
+          '#include <lights_fragment_end>',
+          `
+      #include <lights_fragment_end>
+      reflectedLight.directDiffuse *= sunlight;
+      reflectedLight.directSpecular *= sunlight;
     `,
         );
   };
@@ -229,7 +278,7 @@ export function createTerrainMesh(data: BakedTerrain, fields: Texture, detail: T
       frustum.setFromProjectionMatrix(projection);
       eye.copy(camera.position);
       split.value = eco ? 2.05 : 2.7;
-      triplanar.value = !eco;
+      balanced.value = !eco;
       mesh.count = 0;
       changed = false;
       visit(root);

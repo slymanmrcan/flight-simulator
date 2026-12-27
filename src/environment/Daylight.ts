@@ -45,14 +45,17 @@ export function createDaylight() {
     sun: { value: new Vector3() },
     sunTint: { value: new Color() },
     skylight: { value: new Color() },
+    horizonTint: { value: fog.color },
     daylight: { value: 0 },
     twilight: { value: 0 },
   };
-  const blue = new Color(0x82a6c8);
-  const dusk = new Color(0xd98c71);
+  const blue = new Color(0x82a9ca);
+  const dusk = new Color(0xe08c5f);
+  const shade = new Color(0xb8d6ff);
+  const eveningShade = new Color(0x9c9ecc);
   const night = new Color(0x182846);
   const midday = new Color(0xfff4e3);
-  const gold = new Color(0xffc180);
+  const gold = new Color(0xffb365);
   const red = new Color(0xff6334);
   let minutes = START_MINUTE;
 
@@ -63,22 +66,25 @@ export function createDaylight() {
     const direction = sunDirection(minutes, uniforms.sun.value);
     const h = direction.y;
     const day = fade(-0.14, 0.16, h);
-    const sunset = fade(-0.19, -0.02, h) * (1 - fade(0, 0.28, h));
+    const sunset = fade(-0.19, -0.02, h) * (1 - fade(0, 0.4, h));
     uniforms.daylight.value = day;
     uniforms.twilight.value = sunset;
     uniforms.sunTint.value
       .copy(red)
       .lerp(gold, fade(0, 0.19, h))
-      .lerp(midday, fade(0.16, 0.64, h));
-    uniforms.skylight.value.setRGB(0.045 + 0.955 * day, 0.075 + 0.925 * day, 0.16 + 0.84 * day);
+      .lerp(midday, fade(0.12, 0.62, h));
+    uniforms.skylight.value
+      .setRGB(0.045 + 0.955 * day, 0.075 + 0.925 * day, 0.16 + 0.84 * day)
+      .lerp(uniforms.sunTint.value, day * sunset * 0.38);
     fog.color
       .copy(night)
       .lerp(blue, day)
       .lerp(dusk, sunset * 0.75);
-    fog.density = lerp(0.000118, 0.000092, day);
-    ambient.color.setHex(0xbcd9ff).lerp(dusk, sunset * 0.48);
-    ambient.groundColor.setHex(0x9e8469);
-    ambient.intensity = 0.21 + day * 1.32;
+    fog.density = lerp(0.000118, 0.000084, day) + sunset * 0.000016;
+    // Keep skylight on shaded slopes cool as the direct sun warms up.
+    ambient.color.copy(shade).lerp(eveningShade, sunset);
+    ambient.groundColor.setHex(0x978468);
+    ambient.intensity = 0.21 + day * 1.1;
     sun.color.copy(uniforms.sunTint.value);
     sun.intensity = 4.5 * fade(0, 0.18, h);
     // At night the same light and shadow map serve as moonlight.
