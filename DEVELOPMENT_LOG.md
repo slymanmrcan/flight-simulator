@@ -689,3 +689,10 @@ Tip denetimi, ESLint, değiştirilen kodun Prettier denetimi, üretim derlemesi,
 Yerel `screenshots/weather/altitude-weather.mp4` dosyası gerçek zamanlı üç oyun kaydını birleştiriyor. Pistte ve kokpitte yağmur, kıyı uçuşu ve rüzgârlı dağ rotasını içeriyor. Görüntü ve stereo ses doğrudan oyundan alındı. 21,4 saniyelik video oyun paketine dahil değil.
 
 Görev listesindeki 45 maddenin 35'i tamamlandı. İsteğe bağlı harici GLB dışında 9 madde kaldı. Sırada 4.5 kamera seçenekleri var.
+
+## 2026-12-29 — Yayın öncesi açılış ve uçuş kontrolü
+
+- WebGL 2 kapalıyken açılışın siyah ekranda kaldığı doğrulandı. Açılışta oyunun kıyı uçuşundan bir kare ve yükleme aşamaları görünüyor. Başlatma hatalarında açıklama ve yeniden deneme bağlantısı var. Uçuş sırasında WebGL görüntüsü kesilirse fizik ve ses duruyor. Görüntü geri geldikten sonra pilot devam edebiliyor.
+- Pistteki **Uçak ve rota** düğmesi mevcut menüyü açıyor. Park kamerası ve dar ekran yerleşimi tekerlekleri görünür bırakacak şekilde ayarlandı. Hava durumu listesinde **R** ile Rüzgârlı dağ seçmek artık uçuşu sıfırlamıyor.
+- Tip denetimi, ESLint, değiştirilen kodun Prettier kontrolü, 124 Vitest testi ve üretim derlemesi geçti. İki işçili Playwright koşusunda bir Three.js geliştirme isteği iptal edildi ve 24/25 test geçti. Geliştirme ve ZIP sürümlerinde altışar temiz açılışta hata tekrarlanmadı. `npm run test:e2e -- --workers=1` ile 25/25 test geçti.
+- Kaynak haritaları üretim çıktısından çıkarıldı. 932.785 baytlık yerel ZIP açılıp 18 dosya derleme çıktısıyla karşılaştırıldı. Kök adreste üretim konsolu temizdi. ZIP içeriği `/oyun/` altından sunuldu ve çevrimdışı 17 dosyalık önbellek doğrulandı. Dokunmatik Chromium emülasyonunda Toros ST kalkışı 31 ft'ten 90 ft'e ulaştı. Fiziksel telefonda veya herkese açık bir sunucuda test yapılmadı.

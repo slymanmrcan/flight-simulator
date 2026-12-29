@@ -7,8 +7,8 @@
 | **Son tamamlanan adım** | **4.4** Hava durumu, rüzgâr, türbülans, yağmur ve hava sesleri |
 | **Sıradaki adım** | **4.5** Kamera seçenekleri, görüş açısı ve yakınlaştırma |
 | **Bekleyen (kullanıcı)** | 4.5'e geçiş için onay. Hazır GLB isteğe bağlı. |
-| **Çalıştırma** | [Docker Compose ve Vite komutları](README.md) |
-| **Son güncelleme** | 2026-12-28 |
+| **Çalıştırma ve yayınlama** | [Statik yayın, Docker Compose ve Vite komutları](README.md) |
+| **Son güncelleme** | 2026-12-29 |
 
 **Nasıl devam edilir:** Yeni oturumda "kaldığımız yerden devam" demen yeterli → bu tablo okunur, sıradaki adım yapılır, test edilir, tablo + `DEVELOPMENT_LOG.md` güncellenir, onayın beklenir.
 
@@ -98,7 +98,7 @@ Her adımda aynı rotalarda FPS ve p95 kare süresini önceki sürümle karşıl
 - [x] 4.4 Beş hava seçeneği, görüş, ışık, rüzgâr, türbülans, kokpit titreşimi, yağmur ve hava sesleri
 - [ ] 4.5 Diğer kameralar (yakın, kanat, orbit), FOV/zoom
 - [ ] 4.6 Mini harita + tam harita
-- [ ] 4.7 Ana menü (canlı arka plan), yükleme ekranı, ayarlar, uyarılar, gamepad
+- [~] 4.7 Yükleme aşamaları, hata sonrası yeniden deneme ve pistte uçak ile rota seçimi hazır. Canlı ana menü, ek ayarlar, uyarılar ve gamepad bekliyor.
 
 ## Faz 5 — QA
 - [ ] 5.1 Fizik test paketi tamamla

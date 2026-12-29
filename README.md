@@ -15,9 +15,9 @@ Doğrudan pistten kalkabilir veya **Uçak ve rota → Kıyı turu** ile havada b
 
 Yerel yayın kontrolü için `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort` çalıştır. Başka bir terminalde `node scripts/smoke.mjs http://127.0.0.1:4173/` ve `node scripts/offline.mjs` ile açılışı ve çevrimdışı uçuşu sına. Testler Playwright Chromium kullanır.
 
-## Docker ile oyna
+## Docker ile çalıştır
 
-OrbStack veya Docker Desktop'ı aç. İlk kurulumda ve oyun kodu değiştiğinde aşağıdaki komutu çalıştır. İlk derleme için internet gerekir. Docker, Node.js'i ve proje bağımlılıklarını derleme sırasında kurar.
+Docker ve Compose kuruluysa ilk kurulumda ve oyun kodu değiştiğinde aşağıdaki komutu çalıştır. İlk derleme için internet gerekir. Docker, oyunu Node.js ile derler. Konteynerdeki Nginx derlenmiş dosyaları 8080 portunda HTTP üzerinden sunar.
 
 ```sh
 docker compose up -d --build --wait
@@ -32,6 +32,29 @@ Tarayıcıda [oyunu aç](http://127.0.0.1:8080/). Sunucu yalnızca bu bilgisayar
 | Durumu kontrol et | `docker compose ps`    |
 
 8080 portu doluysa `ALTITUDE_PORT=8090 docker compose up -d --build --wait` komutunu kullan ve [8090 portundan aç](http://127.0.0.1:8090/). Sonraki açılışlarda da aynı port için komutun başına `ALTITUDE_PORT=8090` ekle.
+
+## Dış Nginx ile yayınla
+
+Aynı Ubuntu makinesinde Docker dışında çalışan Nginx için oyuna ayrılan alan adının mevcut HTTPS `server` bloğunda aşağıdaki `location` bloğunu kullan. Mevcut bir `location /` varsa ikincisini ekleme. Sertifika ve TLS ayarları dış Nginx'te kalır. Konteynerin yapılandırması olan `nginx.conf` dosyasını ana makinenin Nginx ayarlarının üzerine kopyalama.
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+}
+```
+
+- `ALTITUDE_PORT` değiştiyse `proxy_pass` içinde aynı portu kullan. `/oyun/` altından sunmak için `location /oyun/` ve `proxy_pass http://127.0.0.1:8080/;` kullan. Sondaki eğik çizgi, isteği iletirken `/oyun/` önekini kaldırır.
+- Dış Nginx de bir konteynerdeyse `127.0.0.1` o konteynerin kendisidir. İki konteyner ortak Docker ağındaysa oyun servisine ağdaki adıyla eriş. Örneğin bu Compose projesinde `proxy_pass http://web:8080;` kullanabilirsin.
+
+Ana makinedeki Nginx için önce oyun servisinin HTTP yanıtını kontrol et. Ardından yapılandırma geçerliyse dış Nginx'i yeniden yükle.
+
+```sh
+curl -I http://127.0.0.1:8080/
+sudo nginx -t && sudo systemctl reload nginx
+```
 
 ## C172 ile tırman ve alçal
 

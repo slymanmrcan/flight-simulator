@@ -5,8 +5,10 @@ RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build && find dist -name '*.map' -delete
 
-FROM caddy:2-alpine
+FROM nginx:stable-alpine
+COPY nginx.conf /etc/nginx/nginx.conf
 COPY --from=build /app/dist/ /srv/
 USER 1000:1000
 EXPOSE 8080
-CMD ["caddy", "file-server", "--root", "/srv", "--listen", ":8080"]
+ENTRYPOINT ["nginx"]
+CMD ["-g", "daemon off;"]
