@@ -3,9 +3,18 @@ services:
     build: .
     ports:
       - '127.0.0.1:${ALTITUDE_PORT:-8080}:8080'
+    networks:
+      default: {}
+      infra_net:
+        aliases:
+          - flight-sim
     healthcheck:
       test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/']
       interval: 30s
       timeout: 3s
       start_period: 5s
       start_interval: 1s
+
+networks:
+  infra_net:
+    external: true

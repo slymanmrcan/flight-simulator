@@ -19,11 +19,13 @@ Yerel yayın kontrolü için `npm run preview -- --host 127.0.0.1 --port 4173 --
 
 Docker ve Compose kuruluysa ilk kurulumda ve oyun kodu değiştiğinde aşağıdaki komutu çalıştır. İlk derleme için internet gerekir. Docker, oyunu Node.js ile derler. Konteynerdeki Nginx derlenmiş dosyaları 8080 portunda HTTP üzerinden sunar.
 
+Compose mevcut `infra_net` ağını kullanır. Bu ağ henüz yoksa ilk çalıştırmadan önce bir kez `docker network create infra_net` komutuyla oluştur.
+
 ```sh
 docker compose up -d --build --wait
 ```
 
-Tarayıcıda [oyunu aç](http://127.0.0.1:8080/). Sunucu yalnızca bu bilgisayardan erişilebilir. Oyunu oynarken terminali kapatabilirsin.
+Tarayıcıda [oyunu aç](http://127.0.0.1:8080/). Yayınlanan port yalnızca ana makineden erişilebilir. `infra_net` üzerindeki konteynerler oyuna `http://flight-sim:8080` üzerinden ulaşır.
 
 | İşlem             | Komut                  |
 | ----------------- | ---------------------- |
@@ -33,7 +35,11 @@ Tarayıcıda [oyunu aç](http://127.0.0.1:8080/). Sunucu yalnızca bu bilgisayar
 
 8080 portu doluysa `ALTITUDE_PORT=8090 docker compose up -d --build --wait` komutunu kullan ve [8090 portundan aç](http://127.0.0.1:8090/). Sonraki açılışlarda da aynı port için komutun başına `ALTITUDE_PORT=8090` ekle.
 
-## Dış Nginx ile yayınla
+## Nginx Proxy Manager ile yayınla
+
+Nginx Proxy Manager konteynerinin de `infra_net` ağına bağlı olduğundan emin ol. **Proxy Hosts** bölümünde `flight.is-app.com` kaydını düzenle. **Scheme** alanına `http`, **Forward Hostname / IP** alanına `flight-sim`, **Forward Port** alanına `8080` gir. HTTPS sertifikası Proxy Manager'da kalır. `ALTITUDE_PORT` değişse bile ağ içindeki port 8080'dir.
+
+## Ana makinedeki Nginx ile yayınla
 
 Aynı Ubuntu makinesinde Docker dışında çalışan Nginx için oyuna ayrılan alan adının mevcut HTTPS `server` bloğunda aşağıdaki `location` bloğunu kullan. Mevcut bir `location /` varsa ikincisini ekleme. Sertifika ve TLS ayarları dış Nginx'te kalır. Konteynerin yapılandırması olan `nginx.conf` dosyasını ana makinenin Nginx ayarlarının üzerine kopyalama.
 
@@ -47,7 +53,6 @@ location / {
 ```
 
 - `ALTITUDE_PORT` değiştiyse `proxy_pass` içinde aynı portu kullan. `/oyun/` altından sunmak için `location /oyun/` ve `proxy_pass http://127.0.0.1:8080/;` kullan. Sondaki eğik çizgi, isteği iletirken `/oyun/` önekini kaldırır.
-- Dış Nginx de bir konteynerdeyse `127.0.0.1` o konteynerin kendisidir. İki konteyner ortak Docker ağındaysa oyun servisine ağdaki adıyla eriş. Örneğin bu Compose projesinde `proxy_pass http://web:8080;` kullanabilirsin.
 
 Ana makinedeki Nginx için önce oyun servisinin HTTP yanıtını kontrol et. Ardından yapılandırma geçerliyse dış Nginx'i yeniden yükle.
 
