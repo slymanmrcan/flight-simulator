@@ -18,6 +18,7 @@ import {
 } from 'three';
 import { WORLD_RUNWAYS } from '@/airports/WorldRunways';
 import { sample, type Obstacle, type TerrainData } from '@/terrain/terrainData';
+import type { Vec3 } from '@/utils/math';
 
 type Point = [x: number, y: number, z: number];
 type Site = [x: number, z: number];
@@ -351,19 +352,23 @@ function airfield(
     }
   }
 
-  // Drooping, tapered fabric sock. The aircraft starts with no wind.
+  // Pivot the fabric independently of the static mast.
   const sockZ = main ? -120 : 84;
   cylinder(steel, 28, 3.8, sockZ, 7.6, 0.1);
+  const fabric = batch();
   for (let i = 0; i < 5; i++) {
     const r = 0.54 - i * 0.067;
-    const sock = new CylinderGeometry(r, r - 0.067, 0.81, 14, 1, true).rotateZ(0.74);
-    b.solid(sock, i % 2 ? ivory : 0xf45921, 28 + (i + 0.5) * 0.54, 7.45 - (i + 0.5) * 0.59, sockZ);
+    const band = new CylinderGeometry(r, r - 0.067, 0.81, 14, 1, true);
+    fabric.solid(band, i % 2 ? ivory : 0xf45921, 0, -(i + 0.5) * 0.81, 0);
   }
   obstacle(28, sockZ, 0.75, 8);
   const mesh = b.mesh(rwy.id + '-apron', material);
   mesh.position.set(a.x, rwy.center.y, a.z);
   mesh.rotation.y = -rwy.headingRad;
-  return mesh;
+  const sock = fabric.mesh(rwy.id + '-windsock', material, false);
+  sock.position.set(28, 7.45, sockZ);
+  mesh.add(sock);
+  return { mesh, sock };
 }
 
 export function createSettlements(data: TerrainData, daylight = { value: 1 }) {
@@ -372,7 +377,17 @@ export function createSettlements(data: TerrainData, daylight = { value: 1 }) {
   const obstacles: Obstacle[] = [];
   const material = new MeshLambertMaterial({ vertexColors: true });
   const ground = (x: number, z: number) => sample(data.heights, x, z);
-  for (const apron of aprons) root.add(airfield(apron, material, obstacles));
+  const airfields = aprons.map((apron) => airfield(apron, material, obstacles));
+  for (const { mesh } of airfields) root.add(mesh);
+  function updateWindsocks(position: Readonly<Vec3>, wind: Readonly<Vec3>) {
+    const speed = Math.hypot(wind.x, wind.z);
+    for (const { mesh, sock } of airfields) {
+      sock.visible = mesh.position.distanceToSquared(position) < 1200 ** 2;
+      if (!sock.visible) continue;
+      const yaw = speed ? -Math.atan2(wind.z, wind.x) - mesh.rotation.y : 0;
+      sock.rotation.set(0, yaw, 0.28 + Math.min(1.24, speed * 0.41), 'YXZ');
+    }
+  }
 
   // Sparse 16 m cells keep tree placement independent of the number of roads and houses.
   const occupied = new Set<number>();
@@ -606,5 +621,5 @@ export function createSettlements(data: TerrainData, daylight = { value: 1 }) {
   obstacles.push({ x, z, radius: 5.5, top: y + 39.2 });
   root.add(beacon.mesh('Lighthouse', material));
   for (const o of obstacles) reserve(o.x, o.z, o.radius + 3);
-  return { root, obstacles, isBuiltUp };
+  return { root, obstacles, isBuiltUp, updateWindsocks };
 }

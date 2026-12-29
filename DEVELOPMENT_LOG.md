@@ -599,3 +599,93 @@ Aynı M4'te 844 × 390 dokunmatik Chromium emülasyonunda kokpit iki rotada da d
 Rota ölçümlerinin ardından ilk girişteki gecikme için sabit panel dokusundaki benek sayısı azaltıldı ve kabin hazırlığı kamera komutuna taşındı. Masaüstünde kıyı uçuşunda ilk kokpit karesinin önceki kareyle arası bir denemede 81,3 ms iken bu düzenlemeden sonra 59,9 ms oldu. Aynı uçakta sonraki iki giriş 17,6 ve 17,0 ms sürdü. İlk açılışta kısa bir takılma görülebilir. Sıkıştırılmış çevrimdışı paket 841.621 bayttan 853.708 bayta çıktı.
 
 Prettier, ESLint, TypeScript, üretim derlemesi, 108 Vitest testi ve 14 Playwright senaryosu geçti. Yerel Docker sürümünde çevrimdışı dokunmatik kamera değişimi, slalom, uçak seçimi, tono ve Toros ST kalkışı doğrulandı. Dört uçak arasında dış kamerada üç, kokpitte iki tur değişim boyunca her modelin doku ve geometri sayıları sabit kaldı. Git dışındaki `screenshots/cockpit/gallery.html` içinde 11 görünüm, `screenshots/cockpit/final/kokpit.mp4` içinde Docker sürümünden 16,8 saniyelik kıyı uçuşu var. Galeri 1440 ve 390 piksel genişlikte sınandı. Sıradaki adım 4.2.
+
+## 2026-12-28 — 4.2 Pervane, iniş takımı, titreşim ve ışıklar
+
+Dört uçakta pervane kanatları 125–765 RPM arasında kademeli olarak saydam bir diske dönüşüyor. Disk kokpitte daha silik. Tekerlekler yerde kendi doğrultularındaki hıza göre dönüyor. Dönüşte iç ve dış tekerleğin hızları farklı. Kalkıştan sonra tekerlekler yavaşlıyor ve fren yalnızca ana tekerlekleri durduruyor. Burun çatalı yönlendirmeyi, ana bacaklar her tekerleğin JSBSim sıkışma değerini izliyor. Uçuş fiziği değişmedi.
+
+Motor devri ve yerdeki hız pilotun görüşüne hafif bir titreşim ekliyor. Sistemin hareketi azaltma tercihi açıkken bu etki kapanıyor. Türbülansın kokpite etkisi 4.4'te hava durumuyla birlikte ele alınacak.
+
+İniş farları ilk açılışta yanıyor. Uçuşta **L** ve duraklatma menüsündeki düğme aynı ayarı değiştiriyor. Kokpitteki **LAND** anahtarı bu ayarı gösteriyor. Seyir, kuyruk ve çakar ışıkları bağımsız çalışıyor. Burundaki iki farın ışığı pist, arazi ve yerleşim yüzeylerinde 155 metreye kadar tek bir hüzme olarak hesaplanıyor. Farlar için ayrı bir gölge geçişi yok. Ağaçlar ve su bu ışığı almıyor.
+
+Yarım kalan tarayıcı testlerinde iki sorun saptandı. Motor dururken diskin son bulanıklık değeri artık sıfırlanıyor. Pistten hava rotasına geçiş testinde fizik konumu anında değiştiği için ilk çizimden önce eski amortisör konumu okunuyordu. Test artık yeni uçuşun ilk simülasyon adımından sonra ölçüyor. Yakın çekimde görülen burun çatalının kaportadan taşması ve pervane kanatlarının dönüş yönüne göre açısı da düzeltildi.
+
+### 4.2 doğrulama
+
+Değişen kod için Prettier, `npm run typecheck`, `npm run lint`, `npm test` (113 test), `npm run test:e2e` (16 senaryo) ve `npm run build` geçti. C172 ana pistte 55 kt'a ulaştı, kalktı, aynı piste indi ve pist başından 1.138 m ileride durdu. Dört uçak arasında tekrarlı geçişlerde her görünüm için geometri ve doku sayıları sabit kaldı. Gece far testi kokpitten pistteki piksel parlaklığını karşılaştırdı.
+
+Vite üretim önizlemesinde `node scripts/smoke.mjs` konsol hatası bildirmedi. `node scripts/offline.mjs` ile bağlantı kesildikten sonra yeni sekmede açılış, dokunmatik far kumandası, slalom, uçak değişimi, tono ve Toros ST kalkışı geçti. Çevrimdışı paket 16 dosya, gzip ile 857.492 bayt. Yeni bağımlılık veya indirilen model yok.
+
+Git dışında tutulan `screenshots/mechanics/gallery.html` dosyasında 10 sahnenin 4.1 ve 4.2 görüntüleri ile `after/toros.mp4` içinde 23,7 saniyelik sessiz motor çalıştırma ve taksi kaydı var. Galeride 20 görüntünün yüklenmesi, karşılaştırma kaydırıcısı, sürüm seçimi ve video oynatma 1440 × 900 ve 390 × 844 boyutlarında doğrulandı.
+
+### 4.2 performans ölçümü
+
+Apple M4 ve Chromium üzerinde C172 ile `node scripts/terrain-bench.mjs --gpu --cockpit --lights` çalıştırıldı. Her rotada 1,25 saniye ısınmadan sonra en az 3 saniye ölçüm alındı. Aşağıdaki tabloda 4.1'in önceki yerel kaydı (`screenshots/mechanics/before/desktop.log`) ile son 4.2 ölçümü (`screenshots/mechanics/verified/desktop.log`) karşılaştırılıyor. Masaüstü çizim boyutu 1920 × 1200. GPU süreleri ortanca değerlerdir.
+
+| Rota | 4.1 → 4.2 FPS | p95 kare süresi (ms) | GPU (ms) | Çizim çağrısı |
+|---|---:|---:|---:|---:|
+| Park | 30,0 → 30,0 | 34,6 → 35,0 | 4,01 → 4,12 | 107 → 109 |
+| Kıyı, takip | 60,2 → 60,1 | 17,9 → 17,9 | 3,54 → 3,82 | 97 → 98 |
+| Orman, takip | 60,2 → 60,1 | 17,9 → 17,8 | 4,12 → 4,01 | 104 → 105 |
+| Kıyı, kokpit | 60,2 → 60,2 | 17,9 → 17,9 | 3,90 → 4,97 | 102 → 103 |
+| Orman, kokpit | 60,2 → 60,2 | 18,1 → 17,9 | 4,08 → 4,12 | 105 → 106 |
+| 4.2 gece yaklaşması, far kapalı → açık | 60,2 → 60,2 | 17,9 → 17,8 | 3,66 → 3,74 | 100 → 100 |
+
+Kıyıda kokpitin GPU süresi bu kısa ölçümde 1,07 ms arttı. Kare hızı ve p95 aynı kaldı. Gece farları açmak ayrı bir çizim çağrısı eklemedi. Tasarrufta 1280 × 800 çizim boyutunda kıyı ve orman 30,1–30,2 FPS verdi. Fizik 120–121 Hz ölçüldü. Kısa ölçümlerdeki GPU farkları sistem yüküne göre değişebilir.
+
+Aynı komuta `--mobile` eklenerek bu Mac'te 844 × 390 dokunmatik Chromium emülasyonu çalıştırıldı. Dengeli çizim 60,0–60,3 FPS, tasarruf 30,1–30,3 FPS verdi. Gece yaklaşmasında farlar kapalıyken 60,1 FPS ve 2,62 ms, açıkken 60,2 FPS ve 2,76 ms ölçüldü. İki durumda da 101 çizim çağrısı vardı. Fiziksel telefonda ölçüm yapılmadı.
+
+Görev listesindeki 45 maddenin 33'ü tamamlandı. İsteğe bağlı harici GLB dışında 11 madde kaldı. Sırada 4.3 ses motoru var.
+
+## 2026-12-28 — 4.3 Uçuş sesleri
+
+- Dört uçak da ortak dört silindirli motor ve iki kanatlı pervane modelini kullanıyor. Web Audio ilk etkileşimde kısa ses örneklerini üretiyor. Marş, motor devri, gaz, pervane, stereo hava akımı, yüzeye ve frenlemeye bağlı tekerlek sesi, ilk temas ve stall uyarısı uçuş verilerini izliyor. Kokpit filtresi dış sesleri azaltıyor, uyarıyı koruyor.
+- Başlangıç seviyesi %65. K veya hoparlör düğmesi sesi kapatıp önceki seviyeye getiriyor. Duraklatma menüsünde seviye ayarlanabiliyor. Duraklatmada, gizli sekmede, dik telefon ekranında ve sessizde kısa bir geçişten sonra ses işleme askıya alınıyor.
+- Harici ses dosyası veya bağımlılık eklenmedi. Altı ses tamponunun ham verisi yaklaşık 1,01 MiB. Bu değer tarayıcının toplam bellek kullanımını kapsamıyor. Çevrimdışı paketteki 16 dosyanın sıkıştırılmış toplamı 857.492 bayttan 859.834 bayta çıktı.
+- Tip denetimi, lint, üretim derlemesi, 115 Vitest ve 18 Chromium testi geçti. Ses testleri çalışan çıkışı örnekledi, duraklatma ve sessizi doğruladı. Ayrı bir çevrimdışı ses testinde uçuş durumlarına göre sinyal düzeyleri karşılaştırıldı. Üretim sürümünde konsol temizdi. Çevrimdışı dokunmatik testte ses kontrolleri ve 31 ft'ten 88 ft'e kalkış geçti.
+- Yerel dinleme örneği `screenshots/audio/altitude.wav`. Aynı ses motoruna 16 saniyelik örnek uçuş verileri verildi. Bu dosya oyun paketine dahil değil.
+
+### 4.3 performans ölçümü
+
+Apple M4 ve Chromium'da `node scripts/terrain-bench.mjs --audio --gpu` komutu C172 ile aynı kıyı rotasında çalıştırıldı. Dokunmatik emülasyon için `--mobile` eklendi. Her koşuda 1,25 saniye ısınma ve en az 3 saniye ölçüm yapıldı. Oklar ses işleme askıdayken ve çalışırken alınan sonuçları gösteriyor.
+
+| Görünüm | FPS | p95 kare süresi (ms) | Ortanca GPU (ms) | Çizim çağrısı |
+|---|---:|---:|---:|---:|
+| Masaüstü 1920 × 1200, takip | 60,2 → 60,2 | 18,1 → 17,9 | 3,58 → 3,58 | 98 |
+| Masaüstü 1920 × 1200, kokpit | 60,3 → 60,2 | 17,8 → 17,9 | 4,08 → 3,75 | 103 |
+| Dokunmatik 844 × 390, tasarruf, takip | 30,3 → 30,1 | 34,4 → 34,5 | 1,72 → 1,61 | 90 |
+| Dokunmatik 844 × 390, tasarruf, kokpit | 30,1 → 30,1 | 34,6 → 34,4 | 2,13 → 2,46 | 86 |
+
+Çizim çağrısı sayıları değişmedi. Fizik 120–121 Hz ölçüldü. Bu kısa karşılaştırma aynı Mac'te yapıldı. Fiziksel telefonda performans, toplam işlemci kullanımı ve pil tüketimi ölçülmedi.
+
+Görev listesindeki 45 maddenin 34'ü tamamlandı. İsteğe bağlı harici GLB dışında 10 madde kaldı. Sırada 4.4 hava durumu var.
+
+## 2026-12-28 — 4.4 Hava durumu ve hava sesleri
+
+- Duraklatma menüsünde Açık, Parçalı bulutlu, Kapalı, Hafif yağmur ve Rüzgârlı dağ seçilebiliyor. Başlangıçtaki sakin ve parçalı bulutlu hava korundu. Seçim yeni uçuşta ve uçak değişikliğinde korunuyor. Sayfa yenilenince sıfırlanıyor.
+- Her 120 Hz fizik adımında konum ve simülasyon zamanından yatay rüzgâr ve dikey hava akımı hesaplanıyor. JSBSim, rüzgâr göstergesi, pist tulumu, kokpit titreşimi ve sesler aynı veriyi kullanıyor. F3 yatay hız, dikey akım ve türbülans şiddetini gösteriyor. Park ve iniş ipuçları yer hızını izliyor.
+- Kontrol denemelerinde tam yan rüzgâr yerdeki C172'yi sürükledi. Yatay rüzgâr yüzeyde %30'a düşüyor ve 42 m AGL'de tam değerine ulaşıyor. Dikey türbülans tekerlek temasında sıfır. Üç pistte Kapalı, Hafif yağmur ve Rüzgârlı dağ ile dokuz yardımlı C172 kalkışı pist genişliği içinde gerçekleşti. 10 saniyelik park denemelerinde en büyük yer değiştirme 9 cm oldu.
+- Bulut örtüsü, gölge, güneş, sis ve yansımalar hava seçimini izliyor. Açık havada hacimsel bulut çizimi atlanıyor. Yağmurda pist hafifçe parlıyor. Uçak hızını ve rüzgârı izleyen damlalar dışarıda tek çizim çağrısıyla işleniyor. Pilot görüşünde cama tutunan damlalar için bir çağrı daha var. Yağmur 1.850–2.450 m deniz seviyesi yüksekliği arasında sönüyor.
+- Dışarıdaki yağmur stereo, kokpit camına çarpan damlalar ayrı bir ses. Yüzey rüzgârı ve türbülans mevcut hava akımı örneğini kullanıyor. İki ek ses tamponu 768.000 bayt ham veri tutuyor. Yeni bağımlılık veya indirilen ses dosyası yok. 16 dosyalık çevrimdışı paketin sıkıştırılmış boyutu 859.834 bayttan 864.040 bayta çıktı.
+
+### 4.4 performans ölçümü
+
+Apple M4, Chromium ve C172 ile `node scripts/terrain-bench.mjs --weather --gpu` çalıştırıldı. Sonra `--mobile` eklenerek tekrarlandı. Ses açık, güneş saati sabit. Her koşuda aynı kıyı başlangıcından 1,25 saniye ısınma ve en az 3 saniye ölçüm yapıldı. Rüzgâr uçağı sürüklediğinden son konum ve görünen arazi az miktarda değişebiliyor. Masaüstünde 1920 × 1200 çizim boyutu, dokunmatik emülasyonda 844 × 390 ekran ve tasarrufta 1488 × 687 çizim boyutu kullanıldı.
+
+Aşağıdaki çiftlerde ilk değer takip kamerası, ikinci değer kokpit için. GPU süreleri ortancadır.
+
+| Hava | Masaüstü FPS | Masaüstü p95 (ms) | Masaüstü GPU (ms) | Tasarruf FPS | Tasarruf p95 (ms) | Tasarruf GPU (ms) |
+|---|---:|---:|---:|---:|---:|---:|
+| Açık | 60,3 / 60,1 | 17,7 / 17,9 | 3,70 / 3,53 | 30,2 / 30,2 | 34,5 / 34,5 | 1,65 / 1,69 |
+| Parçalı bulutlu | 60,0 / 60,3 | 17,6 / 17,7 | 3,62 / 4,94 | 30,1 / 30,2 | 34,7 / 34,6 | 1,69 / 1,88 |
+| Kapalı | 60,3 / 60,2 | 17,9 / 17,7 | 3,65 / 3,81 | 30,0 / 30,3 | 34,4 / 34,7 | 1,72 / 1,85 |
+| Hafif yağmur | 60,3 / 60,2 | 18,3 / 17,7 | 3,64 / 5,22 | 30,2 / 30,3 | 34,3 / 34,8 | 1,80 / 1,81 |
+| Rüzgârlı dağ | 60,3 / 60,2 | 18,7 / 17,9 | 3,53 / 3,97 | 30,3 / 30,3 | 34,4 / 35,0 | 1,72 / 1,88 |
+
+Fizik 120–121 Hz ölçüldü. Masaüstü kokpitinde yağmurun ortanca GPU süresi, açık havadan 1,69 ms ve parçalı bulutlu havadan 0,28 ms yüksekti. Açık havada hacimsel bulut çizimi de kapalı. Kamera ve modların tümünde kare hızı hedefi korundu. Kısa ölçümlerden toplam işlemci yükü veya pil tüketimi çıkarılamaz. Fiziksel telefon ölçülmedi. Ham kayıtlar yerel `screenshots/weather/desktop.log` ve `screenshots/weather/mobile.log` dosyalarında.
+
+Tip denetimi, ESLint, değiştirilen kodun Prettier denetimi, üretim derlemesi, 118 Vitest ve 20 Chromium testi geçti. Üretim sürümü çevrimdışı açıldı. Dokunmatik emülasyonda yağmur seçimi uçak değişiminde ve ekran döndürmede korundu. Parçalı bulutlu havaya döndükten sonra dokunmatik kalkış 31 ft'ten 88 ft'e ulaştı. Menü 568 × 320, 844 × 390, 1024 × 680 ve 1440 × 900 ekranlarda taşmadı.
+
+Yerel `screenshots/weather/altitude-weather.mp4` dosyası gerçek zamanlı üç oyun kaydını birleştiriyor. Pistte ve kokpitte yağmur, kıyı uçuşu ve rüzgârlı dağ rotasını içeriyor. Görüntü ve stereo ses doğrudan oyundan alındı. 21,4 saniyelik video oyun paketine dahil değil.
+
+Görev listesindeki 45 maddenin 35'i tamamlandı. İsteğe bağlı harici GLB dışında 9 madde kaldı. Sırada 4.5 kamera seçenekleri var.

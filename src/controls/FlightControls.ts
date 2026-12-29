@@ -53,7 +53,16 @@ function flightKey(event: KeyboardEvent): string {
   return event.code;
 }
 
-/** Keyboard and touch both use the same control surfaces and smoothing. */
+// A key is all-or-nothing. Move the control at a measured rate while held
+// and return through centre quickly when the pilot lets go or reverses.
+function manualKey(value: number, direction: number, rate: number, dt: number, neutral = 0) {
+  if (!direction) return damp(value, neutral, 7, dt);
+  const centering = clamp(((neutral - value) * direction) / 4, 0, dt);
+  const step = 4 * centering + rate * (dt - centering);
+  return clamp(value + direction * step, -1, 1);
+}
+
+/** Keyboard and touch both drive the same control surfaces. */
 export class FlightControls {
   allowManeuvers = true;
   private readonly held = new Map<string, string>();
@@ -139,6 +148,7 @@ export class FlightControls {
   toggleMode(): void {
     this.heldAxis = this.holdTime = null;
     this.assisted = !this.assisted;
+    this.pitchStick = this.rollStick = this.pedals = 0;
     this.runwayHeading = null;
   }
 
@@ -217,31 +227,36 @@ export class FlightControls {
     c.throttle = clamp(c.throttle + (this.axis('KeyW', 'KeyS') * dt) / 3, 0, 1);
     c.brakes = damp(c.brakes, Number(this.braking || this.held.has('KeyB')), 12, dt);
     const pitch = this.touchY || this.axis('ArrowDown', 'ArrowUp');
-    // Keep rotation responsive. In the air, ease into full keyboard deflection.
-    let pitchRate = 4;
-    if (!state.onGround && this.assisted) pitchRate = 2;
-    else if (!state.onGround && pitch && !this.touchY) pitchRate = 1.5;
-    this.pitchStick = damp(this.pitchStick, pitch, pitchRate, dt);
     const lateral = this.axis('ArrowRight', 'ArrowLeft');
-    if (this.aerobatic && this.assisted) this.trackStick(dt, state, pitch, this.touchX || lateral);
     let roll = state.onGround ? 0 : this.touchX;
-    // The circular touch pad otherwise loses bank as the thumb pulls diagonally.
-    if (this.assisted && this.touchY > 0) roll = clamp(roll * (1 + this.touchY ** 2), -1, 1);
     const steer = state.onGround ? this.touchX : 0;
+    const yaw = steer || this.axis('KeyD', 'KeyA');
+    if (!this.assisted) {
+      // Start at the actual surface commands, never the previous climb/bank requests.
+      // Offset most of the prop torque without sensing bank, heading or altitude.
+      const bias = state.onGround ? 0 : this.propellerTrim(state);
+      c.pitch = this.touchY ? damp(c.pitch, pitch, 4, dt) : manualKey(c.pitch, pitch, 0.4, dt);
+      c.roll = roll
+        ? damp(c.roll, roll + bias * (1 - Math.abs(roll)), 4, dt)
+        : manualKey(c.roll, lateral, 1.25, dt, bias);
+      c.yaw = state.onGround ? damp(c.yaw, yaw, 5, dt) : manualKey(c.yaw, yaw, 1, dt);
+      const trim = this.axis('Period', 'Comma') || this.axis('BracketRight', 'BracketLeft');
+      c.pitchTrim = clamp(c.pitchTrim + trim * dt * 0.12, -1, 1);
+      return c;
+    }
+
+    this.pitchStick = damp(this.pitchStick, pitch, state.onGround ? 4 : 2, dt);
+    if (this.aerobatic) this.trackStick(dt, state, pitch, this.touchX || lateral);
+    // The circular touch pad otherwise loses bank as the thumb pulls diagonally.
+    if (this.touchY > 0) roll = clamp(roll * (1 + this.touchY ** 2), -1, 1);
     const rollTarget = roll || lateral;
     let rollResponse = 4;
     // Ease into a roll, but drop the bank request promptly on release.
-    if (this.aerobatic && this.assisted && !state.onGround) rollResponse = rollTarget ? 2.3 : 7;
+    if (this.aerobatic && !state.onGround) rollResponse = rollTarget ? 2.3 : 7;
     this.rollStick = damp(this.rollStick, rollTarget, rollResponse, dt);
-    this.pedals = damp(this.pedals, steer || this.axis('KeyD', 'KeyA'), 5, dt);
+    this.pedals = damp(this.pedals, yaw, 5, dt);
 
-    if (!this.assisted) {
-      c.pitch = this.pitchStick;
-      c.roll = this.rollStick;
-      c.yaw = this.pedals;
-      const trim = this.axis('Period', 'Comma') || this.axis('BracketRight', 'BracketLeft');
-      c.pitchTrim = clamp(c.pitchTrim + trim * dt * 0.12, -1, 1);
-    } else if (state.onGround) {
+    if (state.onGround) {
       this.assistGround(dt, state);
     } else {
       this.assistFlight(dt, state);
@@ -262,7 +277,7 @@ export class FlightControls {
 
     // Ease into rotation at the selected aircraft’s rotation speed. No elevator kick on touchdown from residual trim.
     const rotate = clamp((knots - this.rotateKt + 8) / 8, 0, 1);
-    const target = 11.5 * DEG2RAD * this.pitchStick * rotate;
+    const target = 13 * DEG2RAD * this.pitchStick * rotate;
     c.pitchTrim = damp(c.pitchTrim, 0, 3, dt);
     c.pitch = clamp(
       (target - s.pitch) * 2.6 - s.angularVelocity.x * 0.65 - c.pitchTrim,
@@ -271,13 +286,22 @@ export class FlightControls {
     );
   }
 
+  private propellerTrim(s: Readonly<FlightState>) {
+    const c = this.inputs;
+    if (!c.engineRunning || s.fuel <= 0 || s.rpm <= 0) return 0;
+    // In manual flight, use true speed to allow for the loss of engine power
+    // in thinner air. The assisted controller also corrects for measured bank.
+    const knots = (this.assisted ? s.ias : s.tas) * MPS_TO_KT;
+    const scale = clamp((62 / Math.max(1, knots)) ** 2, this.assisted ? 0.25 : 0, 1.2);
+    return c.throttle * this.torqueTrim * scale;
+  }
+
   private assistFlight(dt: number, s: Readonly<FlightState>): void {
     this.runwayHeading = null;
     const c = this.inputs;
     const knots = s.ias * MPS_TO_KT;
-    // Prop torque needs less compensating aileron as dynamic pressure grows.
     const power = c.engineRunning && s.fuel > 0 ? c.throttle : 0;
-    const torque = power * this.torqueTrim * clamp((62 / Math.max(1, knots)) ** 2, 0.25, 1.2);
+    const torque = this.propellerTrim(s);
     const maneuver = this.maneuver;
     if (maneuver) {
       const v = s.angularVelocity;
@@ -317,25 +341,34 @@ export class FlightControls {
       1,
     );
 
-    // At cruise power neutral keys seek level flight. Pulling commands climb, easing
-    // off the throttle sets up a descent, and low airspeed takes priority over climb.
-    const cruise = Math.max(0, power - 0.78) * 8 + Math.min(0, power - 0.7) * 5;
+    // Neutral at cruise, sustained climb at full power. Let the trainer accelerate
+    // toward 74 kt instead of holding it nose-high just above rotation speed.
+    const cruise =
+      Math.max(0, power - 0.78) * (this.aerobatic ? 8 : 16) + Math.min(0, power - 0.7) * 5;
     const speedMargin = knots - (this.rotateKt + 7 - s.flaps * 8);
-    const climbLimit = power * 6 - 3.5 + speedMargin * 0.33;
-    const upright = Math.max(this.aerobatic ? 0.3 : 0.45, Math.cos(s.roll));
-    let climb = Math.min(cruise + this.pitchStick * 7 * upright ** 2, climbLimit);
-    // Ease the sink rate as the wheels approach the runway on low-power finals.
-    if (power < 0.75) {
-      climb = Math.max(climb, -0.9 - Math.max(0, s.altitudeAGL - 2) * 0.25);
+    let climbLimit = power * 6 - 3.5 + speedMargin * 0.33;
+    if (!this.aerobatic) {
+      const excess = speedMargin - 12;
+      climbLimit = Math.min(climbLimit, 3.5 + excess * (excess < 0 ? 0.15 : 0.45));
     }
-    const error = climb - s.verticalSpeed;
+    const upright = Math.max(this.aerobatic ? 0.3 : 0.45, Math.cos(s.roll));
+    const push = Math.max(0, -this.pitchStick);
+    // Keep taps small. A sustained push commands a steeper descent even at full
+    // power, easing off as airspeed builds and as the ground comes up.
+    const dive = push ** 3 * clamp((160 - knots) / 30, 0, 1) * Math.min(18, s.tas * 0.32);
+    let climb = Math.min(cruise + (this.pitchStick * 7 - dive) * upright ** 2, climbLimit);
+    climb = Math.max(climb, -0.9 - Math.max(0, s.altitudeAGL - 2) * 0.25);
+    // Limit the initial push and pullout, especially at high dynamic pressure.
+    const delta = climb - s.verticalSpeed;
+    const response = clamp((100 / Math.max(1, knots)) ** 2, 0.35, 1);
+    const error = this.aerobatic ? delta : clamp(delta, -4 * response, 8 * response);
     // Rolling out of a partial roll needs less lift than holding the same bank in a turn.
     const support = this.aerobatic ? Math.abs(this.rollStick) : 1;
     const turnPitch = (turnRate * Math.sin(s.roll) * support) / upright;
     const turnLift =
       0.22 * (1 / upright - 1) * (100 / Math.max(75, knots)) ** 2 * turnAssist * support;
     // Keep large, transient climb rates from leaving the aircraft trimmed nose-down.
-    if (!this.aerobatic || Math.abs(error) <= 5) {
+    if (Math.abs(delta) <= 5) {
       c.pitchTrim = clamp(c.pitchTrim + error * dt * (0.038 - 0.016 * speedFactor), -0.3, 0.3);
     }
     const climbGain = 0.082 - (this.aerobatic ? 0.047 : 0.028) * speedFactor;

@@ -1,5 +1,5 @@
-import { PerspectiveCamera, Quaternion } from 'three';
-import { describe, expect, it } from 'vitest';
+import { PerspectiveCamera, Quaternion, Vector3 } from 'three';
+import { describe, expect, it, vi } from 'vitest';
 import { ChaseCamera } from '@/camera/ChaseCamera';
 import { createEmptyFlightState } from '@/physics/FlightDynamics';
 import { jsbsimEulerToQuat } from '@/physics/jsbsim/coords';
@@ -15,6 +15,20 @@ function makeCamera() {
 }
 
 describe('ChaseCamera', () => {
+  it('frames the horizon near the centre while keeping the primary instruments in view', () => {
+    const { camera, chase, state } = makeCamera();
+    chase.cycle();
+    chase.update(state, 0);
+    camera.updateMatrixWorld();
+    const horizon = new Vector3(0, state.position.y, -1000).project(camera);
+    expect(horizon.y).toBeGreaterThan(0);
+    expect(horizon.y).toBeLessThan(0.25);
+    // Lower edge of the top instrument row, in aircraft coordinates.
+    const panel = new Vector3(-0.24, 0.15, -0.49).add(state.position).project(camera);
+    expect(panel.y).toBeGreaterThan(-1);
+    expect(panel.y).toBeLessThan(-0.55);
+  });
+
   it('holds the pilot seat through a roll and restores both chase views', () => {
     const { camera, chase, state } = makeCamera();
     const { near, fov } = camera;
@@ -48,6 +62,54 @@ describe('ChaseCamera', () => {
     chase.update(state, 0);
     expect(chase.cockpit).toBe(false);
     expect(camera.position.distanceTo(state.position)).toBeGreaterThan(close);
+  });
+
+  it('limits engine vibration to the pilot eye and stops it with the engine', () => {
+    const { camera, chase, state } = makeCamera();
+    chase.cycle();
+    chase.update(state, 0);
+    const eye = camera.position.clone();
+    const orientation = camera.quaternion.clone();
+    state.rpm = 850;
+    chase.update(state, 1 / 60);
+    expect(camera.position.distanceTo(eye)).toBeGreaterThan(0);
+    expect(camera.position.distanceTo(eye)).toBeLessThan(0.001);
+    expect(camera.quaternion.angleTo(orientation)).toBeLessThan(1e-6);
+    state.rpm = 0;
+    chase.update(state, 1 / 60);
+    expect(camera.position.distanceTo(eye)).toBe(0);
+  });
+
+  it('uses ground speed for runway vibration and respects reduced motion', () => {
+    const motion = { matches: false };
+    vi.stubGlobal('matchMedia', () => motion);
+    try {
+      const { camera, chase, state } = makeCamera();
+      chase.cycle();
+      chase.update(state, 0);
+      const eye = camera.position.clone();
+      state.tas = 12;
+      chase.update(state, 1 / 60);
+      expect(camera.position.distanceTo(eye)).toBe(0);
+      state.velocity.z = -12;
+      chase.update(state, 1 / 60);
+      expect(camera.position.distanceTo(eye)).toBeGreaterThan(0);
+      state.onGround = false;
+      chase.update(state, 1 / 60);
+      expect(camera.position.distanceTo(eye)).toBe(0);
+      chase.update(state, 1 / 60, false, 1);
+      expect(camera.position.distanceTo(eye)).toBeGreaterThan(0);
+      expect(camera.position.distanceTo(eye)).toBeLessThan(0.005);
+      state.rpm = 850;
+      motion.matches = true;
+      chase.update(state, 1 / 60, false, 1);
+      expect(camera.position.distanceTo(eye)).toBe(0);
+      state.onGround = true;
+      chase.update(state, 1 / 60);
+      expect(camera.position.distanceTo(eye)).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('tracks a full loop through both verticals and returns to a level horizon', () => {

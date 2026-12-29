@@ -273,6 +273,7 @@ function panelPaint(id: AircraftId) {
       const x = 77 + i * 89;
       text(c, label, x, 581, 14);
       box(c, x - 25, 600, 50, 79, 6, '#0e1011');
+      if (label === 'LAND') return;
       box(c, x - 20, 604, 40, 60, 4, i < 2 ? '#b73722' : '#484d50');
       box(c, x - 15, 615, 30, 4, 2, white);
     });
@@ -328,7 +329,11 @@ function compassMap() {
 
 // Panel coordinates are measured on the 1920 x 720 face drawing. The pitch
 // ladder and heading card rotate behind fixed glass, not with the pilot's gaze.
-export function createCockpitPanel(id: AircraftId, sky: SkyUniforms) {
+export function createCockpitPanel(
+  id: AircraftId,
+  sky: SkyUniforms,
+  landingLights: { value: boolean },
+) {
   const root = new Group();
   root.name = 'Instruments';
   root.scale.setScalar(0.0006);
@@ -338,11 +343,19 @@ export function createCockpitPanel(id: AircraftId, sky: SkyUniforms) {
   const face = new MeshBasicMaterial({ map: faceMap, alphaTest: 0.5 });
   face.onBeforeCompile = (shader) => {
     shader.uniforms.daylight = sky.daylight;
+    shader.uniforms.landingLights = landingLights;
     shader.fragmentShader =
-      'uniform float daylight;\n' +
+      'uniform float daylight; uniform bool landingLights;\n' +
       shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
+      // The LAND rocker sits in the same panel atlas as the other switches.
+      vec2 rocker=vMapUv*vec2(1920.,720.)-vec2(611.,81.);
+      if (abs(rocker.x)<20. && abs(rocker.y)<34.) {
+        float pos=landingLights?rocker.y:-rocker.y;
+        outgoingLight = vec3(.036+.064*smoothstep(-19.,23.,pos));
+        if (abs(rocker.x)<14. && abs(pos-19.)<5.) outgoingLight=landingLights?vec3(.24,2.,.72):vec3(.29);
+      }
       // Leave the markings backlit while the powder coat falls into shadow.
       float paint=max(max(outgoingLight.r,outgoingLight.g),outgoingLight.b);
       vec3 lamp=mix(vec3(.09,.10,.14),vec3(.67,.41,.21),smoothstep(.12,.6,paint));

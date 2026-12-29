@@ -1,5 +1,6 @@
 node_modules/
 dist/
+/altitude-web.zip
 assets-src/
 .DS_Store
 *.log

@@ -2,7 +2,7 @@ import { Euler, type PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import type { EnvironmentQuery, FlightState } from '@/physics/FlightDynamics';
 import { clamp, damp } from '@/utils/math';
 
-const COCKPIT_FOV = 74;
+const COCKPIT_FOV = 68;
 
 /** Critically damped spring with an exact step for a constant target. */
 class Spring {
@@ -33,6 +33,7 @@ export class ChaseCamera {
   private readonly heading = new Spring();
   private readonly elevation = new Spring();
   private readonly distance = new Spring();
+  private readonly framing = new Spring();
   private following = false;
   private snap = true;
   private parked = true;
@@ -41,6 +42,8 @@ export class ChaseCamera {
   private zoom = 1;
   private view: 'chase' | 'cockpit' | 'close' = 'chase';
   private bank = 0;
+  private vibration = 0;
+  private readonly reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 
   constructor(
     private readonly camera: PerspectiveCamera,
@@ -67,7 +70,7 @@ export class ChaseCamera {
       this.tilt = clamp(
         this.tilt + e.movementY * 0.005,
         this.cockpit ? -0.51 : -1,
-        this.cockpit ? 0.55 : 1.12,
+        this.cockpit ? 0.76 : 1.12,
       );
     });
     canvas.addEventListener(
@@ -77,7 +80,7 @@ export class ChaseCamera {
         this.zoom = clamp(
           this.zoom * Math.exp(e.deltaY * 0.001),
           this.cockpit ? 0.53 : 0.68,
-          this.cockpit ? 1.12 : 2.2,
+          this.cockpit ? 1.3 : 2.2,
         );
       },
       { passive: false },
@@ -85,6 +88,7 @@ export class ChaseCamera {
   }
 
   reset() {
+    this.vibration = 0;
     this.following = false;
     this.parked = true;
     if (!this.cockpit) this.view = 'chase';
@@ -108,14 +112,33 @@ export class ChaseCamera {
     this.camera.updateProjectionMatrix();
   }
 
-  update(s: Readonly<FlightState>, dt: number, followBody = false) {
+  update(s: Readonly<FlightState>, dt: number, followBody = false, turbulence = 0) {
     if (this.cockpit) {
       const { x, y, z, w } = s.orientation;
       const camera = this.camera;
       camera.quaternion.set(x, y, z, w);
-      camera.position.set(-0.184, 0.46, 0.005).applyQuaternion(camera.quaternion).add(s.position);
+      camera.position.set(-0.184, 0.505, -0.012);
+      // Small, band-limited mount vibration. Only the pilot eye moves. Keep
+      // high RPM below the 30 Hz render mode's Nyquist frequency.
+      if (!this.reducedMotion?.matches) {
+        const rpm = clamp(s.rpm / 2700, 0, 1);
+        this.vibration = (this.vibration + dt * (6 + 5 * rpm)) % 1;
+        const phase = this.vibration * 2 * Math.PI;
+        const engine = Math.min(1, s.rpm / 600) * (0.00052 - 0.00022 * rpm);
+        const runway = s.onGround
+          ? Math.min(1, Math.hypot(s.velocity.x, s.velocity.z) / 26) *
+            (s.groundSurface === 'asphalt' ? 0.00053 : 0.0014)
+          : 0;
+        camera.position.y += Math.sin(phase) * (engine + runway);
+        camera.position.x += Math.cos(phase) * engine * 0.55;
+        if (!s.onGround && turbulence) {
+          camera.position.y += Math.sin(phase) * turbulence * 0.0045;
+          camera.position.x += Math.cos(phase) * turbulence * 0.002;
+        }
+      }
+      camera.position.applyQuaternion(camera.quaternion).add(s.position);
       camera.up.set(0, 1, 0).applyQuaternion(camera.quaternion);
-      this.orbitAngles.set(-0.251 - this.tilt, -this.orbit, 0);
+      this.orbitAngles.set(-0.11 - this.tilt, -this.orbit, 0);
       camera.quaternion.multiply(this.offset.setFromEuler(this.orbitAngles));
       const fov = COCKPIT_FOV * this.zoom;
       if (camera.fov !== fov) {
@@ -125,7 +148,10 @@ export class ChaseCamera {
       return;
     }
     // Keep translation locked to the CG. Lagging world position stretches the boom at speed.
-    if (this.parked && (s.throttle > 0.05 || s.ias > 1 || !s.onGround)) {
+    if (
+      this.parked &&
+      (s.throttle > 0.05 || Math.hypot(s.velocity.x, s.velocity.z) > 1 || !s.onGround)
+    ) {
       // Automatically line up behind the aircraft even after an inspection on the apron.
       this.parked = false;
       this.tilt = this.orbit = 0;
@@ -136,7 +162,7 @@ export class ChaseCamera {
     const yaw = this.heading.step(shortest, 7, dt, this.snap);
     const climb = clamp(s.pitch, -0.65, 0.65);
     const pitch = this.elevation.step(
-      clamp((this.parked ? 0.19 : 0.245) + this.tilt - climb * 0.78, -1.4, 1.4),
+      clamp((this.parked ? 0.14 : 0.245) + this.tilt - climb * 0.78, -1.4, 1.4),
       7,
       dt,
       this.snap,
@@ -171,6 +197,8 @@ export class ChaseCamera {
     } else {
       this.boom.copy(this.desiredBoom);
     }
+    // Leave the gear clear of the departure buttons, then ease into the chase view.
+    const framing = this.framing.step(this.parked ? 0 : 0.047, 7, dt, this.snap);
     this.snap = false;
     this.target.set(x, y, z);
     this.camera.position.set(0, 0, radius).applyQuaternion(this.boom).add(this.target);
@@ -181,7 +209,7 @@ export class ChaseCamera {
     }
     this.camera.up.set(0, 1, 0);
     if (this.following) this.camera.up.applyQuaternion(this.boom);
-    this.target.addScaledVector(this.camera.up, radius * 0.047);
+    this.target.addScaledVector(this.camera.up, radius * framing);
     this.camera.lookAt(this.target);
     this.bank = damp(this.bank, followBody ? 0 : Math.sin(s.roll) * 0.18, 4, dt);
     this.camera.rotateZ(-this.bank);

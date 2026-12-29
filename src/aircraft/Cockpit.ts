@@ -23,11 +23,11 @@ type Point = [number, number, number];
 
 // Bake the cabin in aircraft coordinates. Only the yoke and moving controls
 // need separate transforms. All aircraft share the same panel hardpoints.
-export function createCockpit(id: AircraftId, sky: SkyUniforms) {
+export function createCockpit(id: AircraftId, sky: SkyUniforms, landingLights: { value: boolean }) {
   const root = new Group();
   root.name = 'Cockpit';
   root.visible = false;
-  const panel = createCockpitPanel(id, sky);
+  const panel = createCockpitPanel(id, sky, landingLights);
   root.add(panel.root);
   const sport = id === 'simsek' || id === 'poyraz';
   const { paint, accent, trim } = fleet[id];
@@ -133,11 +133,12 @@ export function createCockpit(id: AircraftId, sky: SkyUniforms) {
     rod([-0.47, 0.734, -0.168], [0.47, 0.734, -0.168], 0.022, lining);
     rod([-0.505, 0.734, 0.39], [0.505, 0.734, 0.39], 0.028, lining);
   } else {
-    pad([0, 0.696, -0.051], [1.024, 0.103, 0.634], lining, 0.025);
-    pad([0, 0.651, -0.324], [0.977, 0.052, 0.092], rubber, 0.021);
+    // Keep the headliner and folded visors above the pilot's forward view.
+    pad([0, 0.716, -0.051], [1.024, 0.063, 0.634], lining, 0.025);
+    pad([0, 0.691, -0.324], [0.977, 0.052, 0.092], rubber, 0.021);
     for (const side of [-1, 1]) {
-      pad([side * 0.237, 0.629, -0.319], [0.383, 0.021, 0.117], lining, 0.009, 0.065);
-      rod([side * 0.081, 0.614, -0.325], [side * 0.375, 0.614, -0.325], 0.005, alloy);
+      pad([side * 0.237, 0.669, -0.319], [0.383, 0.021, 0.117], lining, 0.009, 0.065);
+      rod([side * 0.081, 0.654, -0.325], [side * 0.375, 0.654, -0.325], 0.005, alloy);
     }
   }
   // Raised recessed bezels and pointer hubs share the fixed cabin draw.

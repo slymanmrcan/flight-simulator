@@ -31,6 +31,7 @@ try {
   console.log('Önbellek', files);
   expect(files.some((p) => p.endsWith('.wasm'))).toBe(true);
   expect(files.some((p) => p.includes('terrain.worker'))).toBe(true);
+  expect(files.some((p) => /\/coast-.*\.webp$/.test(p))).toBe(true);
   expect(files.some((p) => p.endsWith('.map'))).toBe(false);
   for (const id of ['c172', 'poyraz', 'toros', 'simsek']) {
     expect(files.some((p) => p.endsWith('/aircraft/' + id + '.webp'))).toBe(true);
@@ -46,6 +47,14 @@ try {
   await expect(page.locator('#stick')).toBeVisible();
   await page.waitForTimeout(1250);
   await page.screenshot({ path: 'screenshots/phone-runway.png', scale: 'css' });
+  await page.getByRole('button', { name: 'Uçak ve rota' }).tap();
+  await expect(page.locator('#hangar')).toBeVisible();
+  await page.getByRole('button', { name: 'Devam et' }).tap();
+  const sound = page.locator('#sound-toggle');
+  await sound.tap();
+  await expect(sound).toHaveAttribute('aria-pressed', 'false');
+  await sound.tap();
+  await expect(sound).toHaveAttribute('aria-pressed', 'true');
   await page.locator('#camera').tap();
   await expect(page.locator('.hud.cockpit #stick')).toBeVisible();
   await expect(page.locator('#ias')).toBeVisible();
@@ -60,6 +69,15 @@ try {
   await expect(page.locator('#gate-progress .hit')).toHaveCount(1, { timeout: 15000 });
   await page.locator('[data-action=pause]').tap();
   await expect(page.getByRole('switch')).toBeChecked();
+  const volume = await page.locator('#sound-volume').boundingBox();
+  await page.touchscreen.tap(volume.x + volume.width / 2, volume.y + volume.height / 2);
+  await expect(page.locator('#sound-level')).toHaveText(/%5[01]|%49/);
+  await page.locator('#weather').selectOption('rain');
+  const lamps = page.locator('#landing-lights');
+  await lamps.tap();
+  await expect(lamps).toHaveAttribute('aria-pressed', 'false');
+  await lamps.tap();
+  await expect(lamps).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#offline')).toHaveText('Çevrimdışı uçuş hazır');
   await expect(page.locator('#recent-fps')).toHaveText(/Son ölçüm \d+ FPS/);
   await page.screenshot({ path: 'screenshots/phone-menu.png', scale: 'css' });
@@ -67,6 +85,8 @@ try {
   await page.locator('[data-action=bay]').tap();
   await expect(page.locator('#course')).toBeHidden();
   await expect(page.locator('#registration')).toHaveText('TC-POY');
+  await expect(page.locator('#wind-reading')).toHaveText(/3\d\d° · \d+ kt/);
+  await expect(sound).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#alt')).toHaveText(/^2\d{3}$/);
   await expect(page.locator('#lever')).toHaveValue('75');
   await page.waitForTimeout(800);
@@ -79,6 +99,8 @@ try {
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.setViewportSize({ width: 844, height: 390 });
   await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.locator('#weather')).toHaveValue('rain');
+  await page.locator('#weather').selectOption('scattered');
   await page.locator('[data-aircraft=simsek]').tap();
   await page.locator('[data-action=bay]').tap();
   await expect(page.locator('#registration')).toHaveText('TC-SMX');

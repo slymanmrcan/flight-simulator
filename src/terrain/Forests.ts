@@ -26,7 +26,7 @@ const MAX_TREES = 17;
 const RADIUS = 4;
 const CLOSE_RANGE = 350;
 const SHADOW_RANGE = 620;
-const DISTANCE_SPREAD = 0.63;
+const DISTANCE_SPREAD = 0.48;
 const MARGIN = 60; // Grove radius plus the overhang of a crown.
 
 function randomStream(seed: number) {
@@ -117,6 +117,7 @@ function forestMaterial(light: SkyUniforms) {
       uniform vec3 sun;
       varying vec2 atlasUV;
       varying float tint;
+      varying float coverage;
       void main() {
         vec3 eye = cameraPosition - tree.xyz;
         float d = length(eye);
@@ -126,19 +127,25 @@ function forestMaterial(light: SkyUniforms) {
         atlasUV = vec2((position.x + .5 + floor(variation.x * 2.) + 2. * pine) * .25, position.y);
         tint = (.7 + variation.z * .62) * (1. + dot(slopeRank.xy, sun.xz*.6));
         // The first card is a cylindrical impostor with a gentle tilt overhead.
-        // Two crossing cards give depth to nearby crowns and taper into the impostor.
+        // Two crossing cards give depth to nearby crowns.
         vec2 forward = normalize(eye.xz + vec2(.0001));
         vec2 right = vec2(forward.y, -forward.x);
         vec2 axis = position.z == 0. ? right : .5 * right + .866 * position.z * forward;
         tint *= .72 + .56 * position.y + .58 * position.x * dot(axis, sun.xz);
-        float limit = range * (1. - ${DISTANCE_SPREAD} * slopeRank.z);
-        float size = 1. - smoothstep(.74 * limit, limit, d);
-        if (position.z != 0.) size *= 1. - smoothstep(180., ${CLOSE_RANGE}.0, d);
+        // Neighbours in a grove share almost the same rank. Stagger their fades
+        // within the CPU draw range, keeping each trunk at its planted height.
+        float limit = range * (1. - ${DISTANCE_SPREAD} * slopeRank.z - .12 * variation.z);
+        coverage = 1. - smoothstep(.68 * limit, limit, d);
+        if (position.z != 0.) coverage *= 1. - smoothstep(180., ${CLOSE_RANGE}.0, d);
+        if (coverage <= 0.) {
+          gl_Position = vec4(2., 2., 2., 1.);
+          return;
+        }
         float w = h * (.8 + .32 * variation.y - .32 * pine);
         vec3 p = tree.xyz;
-        p.xz += size * (axis * position.x * w -
-          forward * position.y * w * smoothstep(.4, 1., eye.y / max(d, .01)));
-        p.y += size * h * position.y - .35;
+        p.xz += axis * position.x * w -
+          forward * position.y * w * smoothstep(.4, 1., eye.y / max(d, .01));
+        p.y += h * position.y - .35;
         vec4 mvPosition = viewMatrix * vec4(p, 1.);
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
@@ -150,9 +157,12 @@ function forestMaterial(light: SkyUniforms) {
       uniform vec3 skylight;
       varying vec2 atlasUV;
       varying float tint;
+      varying float coverage;
       void main() {
         vec4 leaf = texture2D(trees, atlasUV);
-        if (leaf.a < .4) discard;
+        // Screen-door fade keeps depth writes and needs no transparent sorting.
+        float threshold = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584))));
+        if (leaf.a < .4 || coverage <= threshold) discard;
         gl_FragColor = vec4(leaf.rgb * skylight * (tint / max(.67, leaf.a)), 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -346,7 +356,7 @@ export function createForests(
           if (tile.x !== x || tile.z !== z) plant(tile, x, z);
           if (!tile.count) continue;
           const dy = Math.max(0, position.y - tile.high, tile.low - position.y);
-          const near = Math.max(0, Math.sqrt(d2 + dy * dy) - 40); // Allow for the chase camera.
+          const near = Math.sqrt(d2 + dy * dy);
           if (near >= range) continue;
           mesh.visible = true;
           // Keep the cheap ground shadow a little longer than the two extra crown cards.

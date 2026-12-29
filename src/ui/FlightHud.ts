@@ -3,7 +3,8 @@ import type { FlightControls } from '@/controls/FlightControls';
 import type { FlightState } from '@/physics/FlightDynamics';
 import type { createDaylight } from '@/environment/Daylight';
 import { gates, turnHint, type Slalom } from '@/environment/Slalom';
-import { clamp, MPS_TO_FPM, MPS_TO_KT, M_TO_FT, RAD2DEG } from '@/utils/math';
+import { WEATHER, type WeatherId } from '@/environment/Weather';
+import { clamp, MPS_TO_FPM, MPS_TO_KT, M_TO_FT, RAD2DEG, type Vec3 } from '@/utils/math';
 
 const compassPoints = ['K', 'KD', 'D', 'GD', 'G', 'GB', 'B', 'KB'];
 const maneuverHints = {
@@ -25,6 +26,8 @@ const shortcuts = [
   ['F / V', 'Flap aç / kapat'],
   ['B', 'Fren (basılı tut)'],
   ['I', 'Motoru aç / kapat'],
+  ['L', 'İniş farlarını aç / kapat'],
+  ['K', 'Sesi aç / kapat'],
   ['T', 'Uçuş modunu değiştir'],
   [', / .', 'Trim azalt / artır (gerçekçi)'],
   ['C', 'Kokpit / yakın takip / takip'],
@@ -58,12 +61,19 @@ function icon(path: string) {
 }
 
 const pause = icon('M8 5v14M16 5v14');
+const speaker = 'M3 9h4l5-4v14l-5-4H3z';
+const soundOn = icon(speaker + 'M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12');
+const soundOff = icon(speaker + 'M16 9.5l5 5m0-5-5 5');
 const play = icon('M7 4l12 8-12 8z');
 const keyboard = icon(
   'M2 5h20v14H2zM6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8',
 );
 const retry = icon('M3 11a9 9 0 1 1 2 7M3 4v7h7');
 const flag = icon('M5 21V4c5-4 9 4 15 0v10c-6 4-10-4-15 0');
+const plane = icon(
+  'M12 2q1.5 0 1.5 3v4l8 5v2l-8-2v4l2 2v1l-3.5-1-3.5 1v-1l2-2v-4l-8 2v-2l8-5V5q0-3 1.5-3Z',
+);
+const wind = icon('M2 8h9a3 3 0 1 0-3-3M5 12h14a3 3 0 1 0-3-3M2 16h10a3 3 0 1 1-3 3');
 const helpText = shortcuts
   .map(([key, text]) => `<li><span>${text}</span><kbd>${key}</kbd></li>`)
   .join('');
@@ -80,6 +90,13 @@ const aircraftOptions = Object.entries(fleet)
   )
   .join('');
 
+const weatherOptions = Object.entries(WEATHER)
+  .map(
+    ([id, { label }]) =>
+      `<option value="${id}"${id === 'scattered' ? ' selected' : ''}>${label}</option>`,
+  )
+  .join('');
+
 const template = `
   <div class="brand">
     <svg viewBox="0 0 44 36" width="43" height="36" aria-hidden="true">
@@ -92,16 +109,19 @@ const template = `
     <div class="compass"><div id="tape"></div></div>
     <b id="hdg">000°</b>
   </div>
+  <div id="wind" hidden>${wind}<span>Rüzgâr</span><b id="wind-reading"></b></div>
   <div class="tools">
     <button data-action="mode" title="Uçuş modunu değiştir (T)"><i></i><span id="mode">Yardımlı</span></button>
     <small class="trim">Trim <b id="trim"></b></small>
     <button data-action="help" title="Kontroller (H)" aria-label="Kontroller">${keyboard}<span>Kontroller</span></button>
+    <button id="sound-toggle" data-action="sound" aria-label="Uçuş sesi"></button>
     <button data-action="pause" title="Duraklat (P)" aria-label="Duraklat">${pause}</button>
   </div>
   ${dial('ias', 'Hava hızı', 'KT', 'IAS')}
   ${dial('alt', 'İrtifa', 'FT', 'VS <b id="vs">0</b> FT/DK')}
   <div class="readouts">
     <div class="course-row">
+      <button id="quick-flight" hidden title="Uçak ve rota seç (P)">${plane}Uçak ve rota</button>
       <div id="course" hidden>
         <div><strong id="gate-number"></strong><span id="gate-guide"></span><b id="gate-distance"></b></div>
         <div id="gate-progress">${'<i></i>'.repeat(gates.length)}</div>
@@ -116,28 +136,38 @@ const template = `
       <div><small>Yakıt</small><strong id="fuel">0</strong><em>%</em></div>
     </div>
   </div>
-  <div id="notice" hidden></div>
   <div class="veil" hidden>
-    <section role="dialog" aria-labelledby="panel-title">
+    <section role="dialog" aria-modal="true" aria-labelledby="panel-title" tabindex="-1">
       <small>ALTITUDE &nbsp; / &nbsp; <span id="current-plane">C172</span></small>
       <header>
         <h2 id="panel-title"></h2>
         <span id="offline" role="status" hidden></span>
       </header>
-      <button id="power-mode" data-action="power" role="switch" aria-checked="false" aria-label="Tasarruf modu">
-        <span>Tasarruf modu<small id="render-limit">Dengeli · 60 FPS sınırı</small></span>
-        <span id="recent-fps"></span>
-        <i></i>
-      </button>
-      <div id="sun-settings" hidden>
-        <label for="solar-time">Günün saati <output id="clock" for="solar-time"></output></label>
-        <input id="solar-time" type="range" min="0" max="1439" step="1">
-        <select aria-label="Gün döngüsü" id="sun-speed">
-          <option value="0">Sabit</option>
-          <option value="1" selected>Gerçek hız</option>
-          <option value="60">60× hız</option>
-          <option value="600">600× hız</option>
-        </select>
+      <div id="flight-settings" hidden>
+        <button id="power-mode" data-action="power" role="switch" aria-checked="false" aria-label="Tasarruf modu">
+          <span>Tasarruf modu</span>
+          <span id="recent-fps"></span>
+          <small id="render-limit">Dengeli · 60 FPS sınırı</small>
+          <i></i>
+        </button>
+        <label for="weather">Hava durumu</label>
+        <select id="weather">${weatherOptions}</select>
+      </div>
+      <div class="settings">
+        <div id="sun-settings" hidden>
+          <label for="solar-time">Günün saati <output id="clock" for="solar-time"></output></label>
+          <input id="solar-time" type="range" min="0" max="1439" step="1">
+          <select aria-label="Gün döngüsü" id="sun-speed">
+            <option value="0">Sabit</option>
+            <option value="1" selected>Gerçek hız</option>
+            <option value="60">60× hız</option>
+            <option value="600">600× hız</option>
+          </select>
+        </div>
+        <div id="sound-settings" hidden>
+          <label for="sound-volume">Ses <output id="sound-level" for="sound-volume"></output></label>
+          <input id="sound-volume" type="range" min="0" max="100" step="1">
+        </div>
       </div>
       <div id="departures">
         <h3>Yeni uçuş <span id="aircraft-hint" role="status"></span></h3>
@@ -155,16 +185,17 @@ const template = `
       <p id="acro-guide" hidden>Şimşek X ile hemen akrobasiye başlamak için Yardımlı modda Kıyı turu’nu seç. Düz uçuşta <span id="acro-input"></span> Gerçekçi modda tüm manevraları kendin yaparsın.</p>
       <p id="slalom-guide" hidden>Kıyı slalomunda turuncu halkadan geç. Mavi halkalar sıradaki dönüşleri gösterir. Bir halkayı kaçırırsan diğerine devam et. Parkur boyunca Şimşek X’in yardımlı akrobasi hareketleri kapalıdır.</p>
       <div id="guide"><ul>${helpText}</ul>
-        <p>Yardımlı modda W ile tam gaz ver. <span id="guide-speed">55</span> kt’de ↓ tuşunu birkaç saniye basılı tut. Düz uçuş için gazı %75’e indir. Hız ve irtifa kazanınca daha dar dönüş için ← veya → ile birlikte ↓ tuşunu basılı tut. İnişte S ile gazı kes, tekerler yere değince B ile frenle.</p>
+        <p>Yardımlı modda W ile tam gaz ver. <span id="guide-speed">55</span> kt’de ↓ tuşunu uçak yükselene kadar tut, sonra bırak. Tam gazda tırmanış sürer. Düz uçuş için gazı %75’e indir. Dar dönüş için ← veya → ile ↓ tuşunu birlikte tut. Hızlı alçalmak için S ile gazı azalt ve ↑ tuşunu basılı tut. Yere yaklaşırken ↑ tuşunu bırak. Tekerler yere değince B ile frenle.</p>
       </div>
       <div id="mobile-guide" hidden>
-        <p>Sol taraftaki gaz kolunu yukarı kaydır. <span id="mobile-speed">55</span> kt’de sağdaki uçuş kolunu birkaç saniye aşağı çek. Düz uçuşta gazı %75’e indir.</p>
+        <p>Sol kolu yukarı kaydırıp tam gaz ver. <span id="mobile-speed">55</span> kt’de sağ kolu uçak yükselene kadar aşağı çek, sonra bırak. Düz uçuş için gazı %75’e indir. Hızlı alçalmak için gazı azalt ve sağ kolu yukarı it. Yere yaklaşırken kolu bırak.</p>
         <p>Sağa veya sola sürükleyerek yerde yön ver, havada yatış yap. Hız ve irtifa kazanınca daha dar dönüş için kolu yana yatırıp hafifçe aşağı çek. F+ ve F− ile flapları ayarla. İnişte gazı kes ve Fren’e basılı tut.</p>
         <p>Manzarayı sürükleyerek etrafa bak. Kamera simgesiyle kokpit, yakın takip ve normal takip arasında geçiş yap.</p>
       </div>
       <div class="actions">
         <button data-action="resume">${play}Devam et</button>
         <button data-action="reset">${retry}Piste dön</button>
+        <button data-action="lights" id="landing-lights" aria-pressed="true" hidden>İniş farları açık</button>
         <button data-action="engine" id="ignition" hidden>Motoru durdur</button>
       </div>
     </section>
@@ -179,6 +210,8 @@ export type HudAction =
   | 'reset'
   | 'resume'
   | 'power'
+  | 'sound'
+  | 'lights'
   | 'engine'
   | 'main'
   | 'island'
@@ -231,7 +264,8 @@ export class FlightHud {
     for (const button of this.fields.hangar.querySelectorAll('button')) {
       button.onclick = () => this.selectAircraft(button.dataset.aircraft as AircraftId);
     }
-    this.fields['choose-plane'].onclick = () => action('pause');
+    this.fields['quick-flight'].onclick = this.fields['choose-plane'].onclick = () =>
+      action('pause');
     this.fields['quick-slalom'].onclick = () => action('slalom');
     document.body.append(this.root);
   }
@@ -257,6 +291,42 @@ export class FlightHud {
     this.flew = false;
     this.nextUpdate = 0;
     this.root.classList.remove('clean');
+  }
+
+  setLandingLights(enabled: boolean) {
+    this.fields['landing-lights'].setAttribute('aria-pressed', String(enabled));
+    this.text('landing-lights', enabled ? 'İniş farları açık' : 'İniş farları kapalı');
+  }
+
+  bindVolume(onChange: (percent: number) => void) {
+    const slider = this.fields['sound-volume'] as HTMLInputElement;
+    slider.oninput = () => onChange(slider.valueAsNumber);
+  }
+
+  bindWeather(onChange: (id: WeatherId) => void) {
+    const select = this.fields.weather as HTMLSelectElement;
+    select.onchange = () => onChange(select.value as WeatherId);
+  }
+
+  setWind({ x, z }: Readonly<Vec3>) {
+    const kt = Math.round(Math.hypot(x, z) * MPS_TO_KT);
+    this.fields.wind.toggleAttribute('hidden', !kt);
+    if (!kt) return;
+    // Report the bearing the wind comes from, with north along world -Z.
+    const from = (Math.round(Math.atan2(-x, z) * RAD2DEG) + 360) % 360;
+    this.text('wind-reading', `${String(from).padStart(3, '0')}° · ${kt} kt`);
+  }
+
+  setVolume(percent: number) {
+    const volume = clamp(Math.round(percent), 0, 100);
+    (this.fields['sound-volume'] as HTMLInputElement).valueAsNumber = volume;
+    this.text('sound-level', '%' + volume);
+    const button = this.fields['sound-toggle'];
+    const audible = volume > 0;
+    if (button.getAttribute('aria-pressed') === String(audible)) return;
+    button.setAttribute('aria-pressed', String(audible));
+    button.title = audible ? 'Sesi kapat (K)' : 'Sesi aç (K)';
+    button.innerHTML = audible ? soundOn : soundOff;
   }
 
   setPowerSaving(enabled: boolean) {
@@ -298,7 +368,7 @@ export class FlightHud {
     veil.hidden = !which;
     this.root.querySelector<HTMLElement>('.tools')!.inert = !!which;
     this.fields['choose-plane'].inert = !!which;
-    this.fields['quick-slalom'].inert = !!which;
+    this.root.querySelector<HTMLElement>('.course-row')!.inert = !!which;
     if (which) {
       this.root.classList.remove('clean');
       this.fields['panel-title'].textContent = {
@@ -310,8 +380,10 @@ export class FlightHud {
       this.fields['slalom-guide'].hidden = which !== 'help';
       this.fields['acro-guide'].hidden = active !== 'simsek' || which !== 'help';
       this.fields['mobile-guide'].hidden = !this.touch || which !== 'help';
+      this.fields['landing-lights'].hidden = which !== 'pause';
       this.fields.ignition.hidden = !this.touch || which !== 'pause';
       this.fields['sun-settings'].hidden = which !== 'pause';
+      this.fields['sound-settings'].hidden = which !== 'pause';
       if (which === 'pause') {
         this.selectAircraft(active);
         this.showTime(minutes);
@@ -319,15 +391,13 @@ export class FlightHud {
       }
       this.text('ignition', engineRunning ? 'Motoru durdur' : 'Motoru çalıştır');
       this.fields.departures.hidden = which !== 'pause';
-      this.fields['power-mode'].hidden = which !== 'pause';
+      this.fields['flight-settings'].hidden = which !== 'pause';
       this.root.querySelector<HTMLButtonElement>('[data-action=resume]')!.hidden =
         which === 'crash';
+      const dialog = veil.querySelector('section')!;
+      dialog.scrollTop = 0;
+      dialog.focus({ preventScroll: true });
     }
-  }
-
-  notify(message: string) {
-    this.fields.notice.hidden = !message;
-    this.text('notice', message);
   }
 
   private text(id: string, value: number | string) {
@@ -418,7 +488,9 @@ export class FlightHud {
 
     const quick = this.fields['quick-slalom'];
     const finished = course && !course.target;
-    const parked = !this.flew && s.onGround && s.throttle <= 0.01 && s.tas < 0.5;
+    const groundSpeed = Math.hypot(s.velocity.x, s.velocity.z);
+    const parked = !this.flew && s.onGround && s.throttle <= 0.01 && groundSpeed < 0.5;
+    this.fields['quick-flight'].toggleAttribute('hidden', !parked);
     quick.toggleAttribute('hidden', !parked && !finished);
     if (!quick.hidden) this.text('quick-label', finished ? 'Tekrar uç' : 'Kıyı slalomu');
     this.fields.course.toggleAttribute('hidden', !course);
@@ -434,7 +506,11 @@ export class FlightHud {
     else if (s.onGround && this.flew && s.throttle < 0.25) {
       cue =
         (s.hardLanding ? 'Sert iniş' : 'İniş') +
-        (kt > 1 ? (this.touch ? ' · Frenle' : ' &nbsp; <kbd>B</kbd> Fren') : ' tamamlandı');
+        (groundSpeed > 0.5
+          ? this.touch
+            ? ' · Frenle'
+            : ' &nbsp; <kbd>B</kbd> Fren'
+          : ' tamamlandı');
     } else if (s.onGround && kt >= this.rotateKt - 0.5)
       cue = this.touch ? 'Sağ kolu aşağı çek' : '<kbd>↓</kbd> Burnu kaldır';
     else if (s.onGround && s.throttle < 0.98)

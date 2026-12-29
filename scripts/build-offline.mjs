@@ -15,7 +15,7 @@ const files = [
     .sort()
     .map((file) => 'assets/aircraft/' + file),
   ...readdirSync('dist/assets')
-    .filter((file) => /\.(m?js|css|wasm)$/.test(file))
+    .filter((file) => /\.(m?js|css|wasm|webp)$/.test(file))
     .sort()
     .map((file) => 'assets/' + file),
 ];

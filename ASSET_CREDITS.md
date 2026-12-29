@@ -15,7 +15,6 @@ Projede kullanılan her 3. parti asset burada listelenir. **Yalnızca gerçekten
 | HDRI (gökyüzü/IBL yedek) | https://polyhaven.com/hdris | CC0 |
 | Asfalt, çim, kaya, kum PBR | https://ambientcg.com, https://polyhaven.com/textures | CC0 |
 | Ağaç modelleri | Poly Haven / Sketchfab CC0 | Araştırılacak |
-| Motor / rüzgar sesleri | Freesound (CC0), OpenGameArt | Araştırılacak; yoksa prosedürel |
 
 ## Uçak araştırması
 
@@ -25,12 +24,18 @@ Projede kullanılan her 3. parti asset burada listelenir. **Yalnızca gerçekten
 | Öğe | Kaynak | Uygulama |
 |---|---|---|
 | C172 dış modeli | Sketchfab modeli indirilmedi | TC-ALT uçağı `src/aircraft/c172/C172Visual.ts` içinde, boyası `src/aircraft/AircraftPaint.ts` içinde üretilir. |
+| Pervane, iniş takımı ve farlar | Dört uçak için özgün geometri ve ışık hesapları | `src/aircraft/c172/C172Visual.ts` pervaneyi ve lambaları, `src/aircraft/c172/LandingGear.ts` tekerlekleri ve amortisörleri, `src/environment/LandingLight.ts` farların aydınlattığı yüzeyleri oluşturur. |
 | Kokpit ve göstergeler | ALTITUDE için özgün geometri ve kadranlar | Dört uçak için kabin `src/aircraft/Cockpit.ts` içinde, panel yazıları, kartlar ve ibreler `src/aircraft/CockpitPanel.ts` içinde üretilir. |
 | Poyraz S, Toros ST ve Şimşek X | ALTITUDE için özgün kurgusal uçaklar | TC-POY, TC-TOR ve TC-SMX aynı yerel geometri ve kaplama kodunu kullanır. Harici model, marka dokusu veya uçak XML’i eklenmedi. |
 | Uçak önizlemeleri | Oyunun kendi 3B modelleri | Menüdeki dört saydam WebP görseli `public/assets/aircraft/` içinde tutulur ve çevrimdışı pakete girer. |
+| Açılış görseli | ALTITUDE kıyı uçuşu | `src/ui/coast.webp` oyunda C172 ile gün batımına yakın, göstergeler gizlenerek kaydedilmiş bir karedir. |
 | Pist çevresi ve gökyüzü | Prosedürel kaplamalar | `src/environment/` ve `src/airports/RunwayMesh.ts` pist, tarla, yüzey ayrıntıları ve gökyüzünü yerel olarak üretir. |
 | Kıyı dünyası | Harici harita veya model kullanılmıyor | `src/terrain/` içinde yükseklikler, biyomlar, su, ağaç dokuları, kasaba, köyler, yollar, fener ve havalimanı binaları projeye özel üretilir. |
 | Ana ekran simgesi | ALTITUDE logosu | Projenin kendi vektör çizimi `public/altitude.svg` ve ondan üretilen 192 ve 512 piksel PNG dosyaları. |
+
+## Uçuş sesleri
+
+Marş, motor, pervane, hava akımı, ortam, tekerlek, piste temas, stall uyarısı, yağmur, cama vuran damlalar ve türbülans uğultusu ALTITUDE için `src/audio/flightSounds.ts` ve `src/audio/FlightAudio.ts` içinde Web Audio ile üretilir. Harici kayıt, müzik veya ses kütüphanesi kullanılmıyor.
 
 ## Yazılım lisansları
 | Paket | Lisans | Not |

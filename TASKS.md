@@ -4,9 +4,9 @@
 | | |
 |---|---|
 | **Şu anki faz** | Faz 4 — Sürükleyicilik |
-| **Son tamamlanan adım** | **4.1** Kokpit kamerası, çalışan uçuş göstergeleri ve hareketli kumandalar |
-| **Sıradaki adım** | **4.2** Pervane, tekerlek, amortisör, titreşim ve ışıklar |
-| **Bekleyen (kullanıcı)** | 4.2'ye geçiş için onay. Hazır GLB isteğe bağlı. |
+| **Son tamamlanan adım** | **4.4** Hava durumu, rüzgâr, türbülans, yağmur ve hava sesleri |
+| **Sıradaki adım** | **4.5** Kamera seçenekleri, görüş açısı ve yakınlaştırma |
+| **Bekleyen (kullanıcı)** | 4.5'e geçiş için onay. Hazır GLB isteğe bağlı. |
 | **Çalıştırma** | [Docker Compose ve Vite komutları](README.md) |
 | **Son güncelleme** | 2026-12-28 |
 
@@ -18,9 +18,9 @@ Faz 0 Hazırlık        ████████░░ 5/6  (harici GLB isteğe 
 Faz 1 Oynanabilir     ██████████ 10/10
 Faz 2 Dünya           ██████████ 9/9
 Faz 3 Görsel kalite   ██████████ 7/7
-Faz 4 Sürükleyicilik  █░░░░░░░░░ 1/7
+Faz 4 Sürükleyicilik  ██████░░░░ 4/7
 Faz 5 QA              ░░░░░░░░░░ 0/6
-TOPLAM                          32/45
+TOPLAM                          35/45
 ```
 
 ---
@@ -93,9 +93,9 @@ Her adımda aynı rotalarda FPS ve p95 kare süresini önceki sürümle karşıl
 
 ## Faz 4 — Sürükleyicilik
 - [x] 4.1 Kokpit kamerası + panel göstergeleri
-- [ ] 4.2 Pervane disk blur, tekerlek, amortisör, titreşim, ışıklar
-- [ ] 4.3 Ses motoru (motor, pervane, rüzgar, tekerlek, temas, stall, ortam)
-- [ ] 4.4 Hava presetleri (görüş, ışık, rüzgar, türbülans, yağmur)
+- [x] 4.2 Devre bağlı pervane bulanıklığı, tekerlekler, amortisörler, motor ve pist titreşimi, seyir ışıkları ve iniş farları
+- [x] 4.3 Uçuş sesleri (marş, motor, pervane, rüzgâr, tekerlek, temas, stall, ortam), kokpit akustiği ve ses kontrolleri
+- [x] 4.4 Beş hava seçeneği, görüş, ışık, rüzgâr, türbülans, kokpit titreşimi, yağmur ve hava sesleri
 - [ ] 4.5 Diğer kameralar (yakın, kanat, orbit), FOV/zoom
 - [ ] 4.6 Mini harita + tam harita
 - [ ] 4.7 Ana menü (canlı arka plan), yükleme ekranı, ayarlar, uyarılar, gamepad

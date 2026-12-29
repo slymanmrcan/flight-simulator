@@ -6,6 +6,7 @@ import { WORLD_RUNWAYS } from '@/airports/WorldRunways';
 import { FlightControls } from '@/controls/FlightControls';
 import { SimulationLoop } from '@/core/SimulationLoop';
 import { gates, Slalom, SLALOM_START, turnHint } from '@/environment/Slalom';
+import { Weather } from '@/environment/Weather';
 import { JsbsimFlightDynamics } from '@/physics/jsbsim/JsbsimFlightDynamics';
 import { TerrainEnvironment } from '@/terrain/TerrainEnvironment';
 import { createSettlements, isApron } from '@/terrain/Settlements';
@@ -49,6 +50,52 @@ it('matches the apron, a lighthouse, lake and open sea to the actual world', () 
 const departures = (Object.keys(fleet) as AircraftId[]).flatMap((id) =>
   WORLD_RUNWAYS.map((runway) => ({ id, runway })),
 );
+
+it('keeps the C172 parked and on the runway for an assisted crosswind takeoff', async () => {
+  const runway = WORLD_RUNWAYS[0]; // Runway 36 faces north, so X measures lateral drift.
+  const init = getRunwayThresholdSpawn(runway, aircraftModel('c172').staticGroundCgHeightM);
+  const weather = new Weather();
+  weather.select('mountain', true);
+  const env = new TerrainEnvironment(data);
+  env.setWind(weather.wind);
+  const fdm = await JsbsimFlightDynamics.create(init, { environment: env });
+  const sim = new SimulationLoop(fdm, { environment: env });
+  vi.stubGlobal('window', new EventTarget());
+  const controls = new FlightControls();
+  try {
+    const s = sim.getPhysicsState();
+    const frame = () =>
+      sim.update(1 / 30, (dt, state) => {
+        weather.update(sim.stats.simTime, state);
+        env.setWind(weather.wind);
+        return controls.update(dt, state);
+      });
+    for (let i = 0; i < 10 * 30; i++) frame();
+    expect(Math.hypot(s.position.x - init.position.x, s.position.z - init.position.z)).toBeLessThan(
+      0.5,
+    );
+    expect(s.tas).toBeGreaterThan(1);
+
+    window.dispatchEvent(Object.assign(new Event('keydown'), { code: 'KeyW' }));
+    let drift = 0;
+    for (let i = 0; i < 32 * 30; i++) {
+      frame();
+      if (s.ias * MPS_TO_KT >= fleet.c172.rotateKt) controls.setStick(0, 1);
+      if (s.onGround) drift = Math.max(drift, Math.abs(s.position.x - init.position.x));
+    }
+    expect(drift).toBeLessThan(runway.widthM / 2);
+    expect(s.crashed).toBe(false);
+    expect(s.altitudeAGL).toBeGreaterThan(10);
+    const { x, y, z } = s.velocity;
+    const wind = weather.wind;
+    expect(s.tas).toBeGreaterThan(Math.hypot(x, y, z) + 1);
+    expect(s.tas).toBeCloseTo(Math.hypot(x - wind.x, y - wind.y, z - wind.z), 1);
+  } finally {
+    controls.dispose();
+    vi.unstubAllGlobals();
+    fdm.dispose();
+  }
+});
 
 it.each(Object.keys(fleet) as AircraftId[])(
   '%s can clear the coastal slalom with just the two arrow keys',

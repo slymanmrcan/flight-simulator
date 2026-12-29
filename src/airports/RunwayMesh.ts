@@ -185,6 +185,7 @@ export function createRunwayMesh(
   runway: RunwayDefinition,
   maxAnisotropy = 8,
   daylight = { value: 1 },
+  wet = { value: false },
 ): Group {
   const group = new Group();
   group.name = runway.id;
@@ -223,6 +224,25 @@ export function createRunwayMesh(
     polygonOffsetUnits: -2,
   });
   const asphaltMesh = new Mesh(asphaltGeo, asphaltMat);
+  // A thin film reflects the overcast sky most strongly at grazing angles.
+  // Reuse the surface shader so wet pavement needs no reflection camera.
+  asphaltMat.onBeforeCompile = (shader) => {
+    shader.uniforms.wet = wet;
+    shader.uniforms.runwayDay = daylight;
+    shader.fragmentShader =
+      'uniform bool wet; uniform float runwayDay;\n' +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+        if (wet) {
+          float grazing = 1.-saturate(dot(normal, normalize(vViewPosition)));
+          float film = .02+.27*pow(grazing,4.);
+          outgoingLight = outgoingLight*.72+vec3(.29,.36,.42)*(.06+runwayDay)*film;
+        }
+        #include <opaque_fragment>
+      `,
+      );
+  };
   asphaltMesh.receiveShadow = true;
   asphaltMesh.renderOrder = 1;
   asphaltMesh.rotation.x = -Math.PI / 2;

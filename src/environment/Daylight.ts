@@ -1,6 +1,7 @@
 import { Color, FogExp2, HemisphereLight, Vector3 } from 'three';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { clamp, DEG2RAD, lerp } from '@/utils/math';
+import { WEATHER, type WeatherId } from './Weather';
 
 export const START_MINUTE = 17 * 60 + 30;
 export const SHADOW_ONLY_LAYER = 1;
@@ -48,15 +49,19 @@ export function createDaylight() {
     horizonTint: { value: fog.color },
     daylight: { value: 0 },
     twilight: { value: 0 },
+    overcast: { value: 0 },
   };
   const blue = new Color(0x82a9ca);
   const dusk = new Color(0xe08c5f);
-  const shade = new Color(0xb8d6ff);
+  const shadeColor = new Color(0xb8d6ff);
   const eveningShade = new Color(0x9c9ecc);
   const night = new Color(0x182846);
   const midday = new Color(0xfff4e3);
   const gold = new Color(0xffb365);
   const red = new Color(0xff6334);
+  const grey = new Color(0x9cabb5);
+  let preset: WeatherId = 'scattered';
+  let layer = 1;
   let minutes = START_MINUTE;
 
   // Compute the shared light and haze once, without traversing materials or
@@ -66,25 +71,31 @@ export function createDaylight() {
     const direction = sunDirection(minutes, uniforms.sun.value);
     const h = direction.y;
     const day = fade(-0.14, 0.16, h);
-    const sunset = fade(-0.19, -0.02, h) * (1 - fade(0, 0.4, h));
+    const { shade: cloud, haze } = WEATHER[preset];
+    const shade = cloud * layer;
+    uniforms.overcast.value = shade;
+    const sunset = fade(-0.19, -0.02, h) * (1 - fade(0, 0.4, h)) * (1 - shade);
     uniforms.daylight.value = day;
     uniforms.twilight.value = sunset;
     uniforms.sunTint.value
       .copy(red)
       .lerp(gold, fade(0, 0.19, h))
-      .lerp(midday, fade(0.12, 0.62, h));
+      .lerp(midday, fade(0.12, 0.62, h))
+      .lerp(shadeColor, shade);
     uniforms.skylight.value
       .setRGB(0.045 + 0.955 * day, 0.075 + 0.925 * day, 0.16 + 0.84 * day)
-      .lerp(uniforms.sunTint.value, day * sunset * 0.38);
+      .lerp(uniforms.sunTint.value, day * sunset * 0.38)
+      .multiplyScalar(1 - shade * 0.52);
     fog.color
       .copy(night)
       .lerp(blue, day)
+      .lerp(grey, shade * day)
       .lerp(dusk, sunset * 0.75);
-    fog.density = lerp(0.000118, 0.000084, day) + sunset * 0.000016;
+    fog.density = (lerp(0.000118, 0.000084, day) + sunset * 0.000016) * lerp(1, haze, layer);
     // Keep skylight on shaded slopes cool as the direct sun warms up.
-    ambient.color.copy(shade).lerp(eveningShade, sunset);
+    ambient.color.copy(shadeColor).lerp(eveningShade, sunset);
     ambient.groundColor.setHex(0x978468);
-    ambient.intensity = 0.21 + day * 1.1;
+    ambient.intensity = 0.21 + day * (1.1 + shade * 0.42);
     sun.color.copy(uniforms.sunTint.value);
     sun.intensity = 4.5 * fade(0, 0.18, h);
     // At night the same light and shadow map serve as moonlight.
@@ -92,6 +103,7 @@ export function createDaylight() {
       sun.color.setHex(0x94bbff);
       sun.intensity = 0.46 * fade(0, 0.18, -h);
     }
+    sun.intensity *= 1 - shade;
     sun.position.copy(direction).multiplyScalar(h < 0 ? -1 : 1);
   }
   setTime(START_MINUTE);
@@ -107,8 +119,13 @@ export function createDaylight() {
       return minutes;
     },
     rate: 1,
-    update(dt: number) {
-      if (dt && this.rate) setTime(minutes + (dt * this.rate) / 60);
+    update(dt: number, id = preset, altitude = 0) {
+      // Leave the rain and reduced visibility behind when climbing above the deck.
+      const below = 1 - fade(1840, 3050, altitude);
+      if (id === preset && layer === below && !(dt && this.rate)) return;
+      preset = id;
+      layer = below;
+      setTime(minutes + (dt * this.rate) / 60);
     },
   };
 }

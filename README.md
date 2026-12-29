@@ -2,6 +2,19 @@
 
 Uçuş simülatörü WebGL 2 destekli bir tarayıcıda çalışır. Komutları `compose.yaml` dosyasının bulunduğu proje klasöründe çalıştır.
 
+## İlk uçuş
+
+Doğrudan pistten kalkabilir veya **Uçak ve rota → Kıyı turu** ile havada başlayabilirsin. Başka bir uçağa geçmek için önce uçağı, sonra pisti veya rotayı seç. **Devam et** önceki uçuşu sürdürür. Telefonda ekranı yatay çevir. **Kontroller** düğmesi kullandığın cihaza uygun rehberi açar.
+
+## Statik sitede yayınla
+
+1. Node.js 24 ile ilk kurulumda `npm ci`, ardından `npm run build` çalıştır. Hazır ZIP kullanıyorsan doğrudan ikinci adıma geç.
+2. `dist/` klasörünün veya ZIP'in **içeriğini** HTTPS üzerinden sun. `index.html`, `sw.js` ve `assets/` aynı dizinde olmalı. Site kökü ve `/oyun/` gibi sonu eğik çizgiyle biten alt klasörler desteklenir.
+3. Sunucu `.wasm` dosyalarını `application/wasm`, `.js` ve `.mjs` dosyalarını JavaScript olarak sunmalı. `index.html` ve `sw.js` için `Cache-Control: no-cache` kullan. Güncellemede tüm paketi birlikte yayınla.
+4. Oyunu açıp **Uçak ve rota** menüsünde “Çevrimdışı uçuş hazır” yazısını bekle. Sekmeyi kapatıp bağlantısız yeniden aç ve bir rota seç. Güncelleme bekliyorsa açık oyun sekmelerinin tamamını kapatıp tekrar aç.
+
+Yerel yayın kontrolü için `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort` çalıştır. Başka bir terminalde `node scripts/smoke.mjs http://127.0.0.1:4173/` ve `node scripts/offline.mjs` ile açılışı ve çevrimdışı uçuşu sına. Testler Playwright Chromium kullanır.
+
 ## Docker ile oyna
 
 OrbStack veya Docker Desktop'ı aç. İlk kurulumda ve oyun kodu değiştiğinde aşağıdaki komutu çalıştır. İlk derleme için internet gerekir. Docker, Node.js'i ve proje bağımlılıklarını derleme sırasında kurar.
@@ -20,13 +33,49 @@ Tarayıcıda [oyunu aç](http://127.0.0.1:8080/). Sunucu yalnızca bu bilgisayar
 
 8080 portu doluysa `ALTITUDE_PORT=8090 docker compose up -d --build --wait` komutunu kullan ve [8090 portundan aç](http://127.0.0.1:8090/). Sonraki açılışlarda da aynı port için komutun başına `ALTITUDE_PORT=8090` ekle.
 
+## C172 ile tırman ve alçal
+
+Oyun Yardımlı modda açılır. **W** ile tam gaz ver. Hava hızı **55 kt** olunca **↓** tuşunu uçak yükselene kadar basılı tut, sonra bırak. Tam gazda tırmanış sürer. Düz uçuş için **S** ile gazı %75’e indir. Dikey hızı **VS** göstergesinden takip edebilirsin.
+
+**P → Kıyı turu** ile havada başla. Küçük düzeltmeler için **↑** veya **↓** tuşuna kısa bas. Daha dik alçalmak için gazı azaltıp **↑** tuşunu basılı tut. Hız arttıkça ve yere yaklaştıkça yardım dalışı yumuşatır. Toparlanmak için yerden hâlâ yüksekteyken tuşu bırak.
+
+**T** ile Gerçekçi moda geçince uçak o anki burun trimini korur. Havada başlayan turlarda trim başlangıç hızına ve irtifaya göre ayarlıdır. Gazı veya hızı değiştirince burnu yukarıda tutmak için sürekli **↓** gerekiyorsa **.** ile trimi biraz artır. Sürekli **↑** gerekiyorsa **,** ile azalt. Her kısa basıştan sonra uçağın tepkisini bekle.
+
+Gerçekçi modda oyun pervane torkunun büyük kısmını gaz ve hıza bağlı küçük bir kanatçık hareketiyle dengeler. İrtifayı ve yönü sen tutarsın. **←** veya **→** tuşunu bırakınca kanatlar kendiliğinden düzlenmez. Dönüşten çıkmak için ters yöne kısa bas. Tuşu basılı tutarsan kumanda tam sapmaya kadar gider.
+
+## Hava durumunu değiştir
+
+**P → Hava durumu** menüsünden bir seçenek belirle. Telefonda sağ üstteki duraklatma düğmesini kullan. **Devam et** ile bulunduğun yerden uçabilir veya yeni bir başlangıç noktası seçebilirsin. Uçak değiştirince ve piste dönünce seçimin korunur. Sayfa yenilendiğinde sakin, parçalı bulutlu havada başlarsın.
+
+| Hava | Uçuşta ne değişir? |
+| --- | --- |
+| Açık | Bulutsuz gökyüzü, uzun görüş mesafesi ve sakin hava. |
+| Parçalı bulutlu | Hareketli bulutlar ve sakin hava. Kalkış çalışmak için uygun. |
+| Kapalı | Dağınık ışık, daha kısa görüş ve hafif rüzgâr. |
+| Hafif yağmur | Islak pist, düşük görüş, rüzgâr ve hafif sarsıntı. **C** ile kokpite geçip camdaki damlaları izle ve sesini dinle. |
+| Rüzgârlı dağ | Daha kuvvetli yan rüzgâr ve dikey hava akımları. **Zirveler** rotasında dene. |
+
+Rüzgâr göstergesi havanın **geldiği yönü** pusula derecesiyle, hızını knot (kt) cinsinden verir. Pistteki tulum rüzgârın gittiği yöne uzanır. Uçak yerde sabitken bile hava hızı göstergesi rüzgârı okuyabilir. Yere yaklaşırken rüzgâr zayıflar. Bulutların üzerine tırmandığında yağmur kesilir. Bilgisayarın hareket azaltma ayarı açıksa ek kokpit titreşimi kapanır.
+
+## Uçuş sesleri
+
+Uçuş başladıktan sonra bir tuşa bas veya ekrana dokun. **K** ya da sağ üstteki hoparlör sesi kapatıp önceki düzeye geri getirir. **P → Ses** kaydırıcısıyla seviyeyi ayarla. Ses başlangıçta %65'tir. Uçak değiştirirken ayarın korunur. Oyun durakladığında veya sekmeyi gizlediğinde ses de durur.
+
+Marşı duymak için pistte **I** ile motoru durdur, pervane durunca tekrar **I** tuşuna bas. **W** ile gaz verirken motor ve pervane hızlanır. **C** ile kokpite geçince dış sesler boğuklaşır. Havada motoru kessen de rüzgâr ve hava akımıyla dönmeye devam eden pervaneyi duyabilirsin. Stall uyarısı uçuş modelindeki stall durumunu izler.
+
 ## Kokpitten uç
 
 Takip kamerasındayken **C** tuşuna veya telefondaki kamera düğmesine bir kez bas. Sonraki iki basışta sırasıyla yakın takibe ve normal takibe geçersin. Kokpitte sürükleyerek yan camlara ve alt panele bakabilir, fare tekerleğiyle göstergelere yaklaşabilirsin. Uçuş sırasında ileri bakmak için görüntüye çift tıkla. **U** ekran yazılarını gizler. **R** kokpitten çıkmadan uçağı piste döndürür ve bakışı ortalar.
 
-**P → Kıyı turu** ile başla. Sağa yatarken yapay ufku ve altındaki yön göstergesini izle. Solda hava hızı ve dönüş göstergesi, sağda altimetre ve dikey hız var. Motor devrini ve yakıtı görmek için sağa bak. Ortadaki ekranda gaz ve flap değerlerini de okuyabilirsin. Gece aydınlatmasını görmek için menüden saati 22.30'a getir.
+**P → Kıyı turu** ile başla. İleri bakarken üst sırada soldan sağa hava hızını, yapay ufku ve altimetreyi görebilirsin. Görüntüyü aşağı sürükleyerek alt sıradaki dönüş, yön ve dikey hız göstergelerine bak. Motor devrini ve yakıtı görmek için sağa bak. Ortadaki ekranda gaz ve flap değerlerini de okuyabilirsin. Gece aydınlatmasını görmek için menüden saati 22.30'a getir.
 
-Lövye, gaz kolu ve flap kolu uçuş kumandalarını izler. Alt sıradaki anahtarlar, karışım kolu ve ekranın ayar düğmeleri görsel ayrıntıdır. Uçuş için klavye veya dokunmatik kumandaları kullan.
+Lövye, gaz kolu ve flap kolu uçuş kumandalarını izler. Alt sıradaki **LAND** anahtarı iniş farlarının durumunu gösterir. Diğer anahtarlar, karışım kolu ve ekranın ayar düğmeleri görsel ayrıntıdır. Uçuş için klavye veya dokunmatik kumandaları kullan.
+
+## İniş farları ve pistte hareket
+
+Pistte **P** ile saati 22.30'a getir. İniş farları başlangıçta açıktır. **Devam et** ile uçuşa dönüp **L** tuşuyla farları kapatıp aç. Kokpitte pist numarasının önündeki aydınlığı ve **LAND** anahtarını izle. Telefonda veya oyun duraklatılmışken menüdeki **İniş farları** düğmesini kullan. Seçimin uçak değiştirince de korunur.
+
+Tekerlekleri yakından görmek için **P → Toros ST → Ana meydan** ile başla. Dış kamerayı sürükleyerek burna doğru çevir. **I** ile motoru durdurduğunda pervane yavaşlar ve kanatlar tek tek görünür. Motoru yeniden çalıştırıp **W** ile az gaz ver. **A / D** ile burun tekerleğini yönlendir, **B** ile fren yaparken amortisörleri izle. Kokpitte motor ve tekerlek hareketine bağlı hafif titreşim var. Sistem ayarlarında hareketi azaltma açıksa bu titreşim kapanır.
 
 ## Kıyı slalomu
 

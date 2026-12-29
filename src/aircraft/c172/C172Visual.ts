@@ -2,6 +2,7 @@ import {
   AdditiveBlending,
   BufferGeometry,
   CircleGeometry,
+  Color,
   CylinderGeometry,
   DoubleSide,
   Float32BufferAttribute,
@@ -13,7 +14,7 @@ import {
   Quaternion,
   ShaderMaterial,
   SphereGeometry,
-  TorusGeometry,
+  Vector2,
   Vector3,
   type Material,
 } from 'three';
@@ -22,6 +23,7 @@ import { SHADOW_ONLY_LAYER, type SkyUniforms } from '@/environment/Daylight';
 import type { EnvironmentQuery, FlightState } from '@/physics/FlightDynamics';
 import { clamp, DEG2RAD, FT_TO_M, lerp } from '@/utils/math';
 import { aircraftModel } from './c172Model';
+import { createWheel, mainLeg, noseFork, wheelSpeed } from './LandingGear';
 import { createContactShadow } from './ContactShadow';
 import { createCockpit } from '../Cockpit';
 import { fleet, type AircraftId } from '../fleet';
@@ -38,10 +40,11 @@ function reflectSky(material: MeshStandardMaterial, light: SkyUniforms, amount: 
     shader.uniforms.airDusk = light.twilight;
     shader.uniforms.airSun = light.sun;
     shader.uniforms.airTint = light.sunTint;
+    shader.uniforms.airCover = light.overcast;
     shader.uniforms.gloss = { value: amount };
     shader.fragmentShader =
       `
-      uniform float airDay, airDusk, gloss;
+      uniform float airDay, airDusk, airCover, gloss;
       uniform vec3 airSun, airTint;
     ` +
       shader.fragmentShader.replace(
@@ -53,8 +56,9 @@ function reflectSky(material: MeshStandardMaterial, light: SkyUniforms, amount: 
       float horizon = smoothstep(-.06, .08, r.y);
       vec3 band = mix(vec3(1.1,1.28,1.51), vec3(1.75,.69,.29), airDusk);
       vec3 sky = mix(band, vec3(.12,.32,.69), smoothstep(0.,.65,r.y));
+      sky = mix(sky, vec3(.42,.49,.55), airCover);
       vec3 env = mix(vec3(.075,.076,.06), sky, horizon) * (.022 + airDay);
-      env += airTint * airDay * pow(saturate(dot(r,airSun)),32.) * 1.3;
+      env += airTint * airDay * (1.-airCover) * pow(saturate(dot(r,airSun)),32.) * 1.3;
       outgoingLight += env * gloss * (.14 + .86 * fresnel);
       #include <opaque_fragment>
     `,
@@ -196,7 +200,11 @@ function hinge(
   return (angle: number) => part.quaternion.setFromAxisAngle(axis, angle);
 }
 
-export function createAircraftVisual(id: AircraftId, sky: SkyUniforms) {
+export function createAircraftVisual(
+  id: AircraftId,
+  sky: SkyUniforms,
+  landingLights: { value: boolean },
+) {
   const { paint, trim, accent, registration, spanFt } = fleet[id];
   const acro = id === 'simsek';
   const poyraz = id === 'poyraz';
@@ -208,7 +216,6 @@ export function createAircraftVisual(id: AircraftId, sky: SkyUniforms) {
   const enamel = (color: string, roughness = 0.39) =>
     new MeshStandardMaterial({ color, roughness });
   const enamelPaint = enamel(paint);
-  const accentPaint = enamel(accent);
   const trimPaint = enamel(trim);
   const black = enamel('#141c22', 0.84);
   const chrome = new MeshStandardMaterial({ color: '#bcc9d2', metalness: 0.36, roughness: 0.22 });
@@ -353,7 +360,16 @@ export function createAircraftVisual(id: AircraftId, sky: SkyUniforms) {
         ];
     const foil = (rows: Section[], from: number, to: number) =>
       airfoil(rows, from, to, 0.019, span);
-    const panels = [foil([rootSection, inboard, joint, end], 0, 0.748), foil(tip, 0, 1)];
+    // The high wing runs through the cabin roof. Hide only its centre section
+    // with the exterior shell, leaving the wings visible through the side windows.
+    const panels = [foil(tip, 0, 1)];
+    if (sport) {
+      panels.push(foil([rootSection, inboard, joint, end], 0, 0.748));
+    } else {
+      fixed(foil([rootSection, inboard], 0, 0.748).scale(side, 1, 1), wing);
+      const rib: Section = [inboard[0], leading, leading + chord, y, 0];
+      panels.push(foil([rib, inboard], 0, 0.748), foil([inboard, joint, end], 0, 0.748));
+    }
     half.add(new Mesh(mergeGeometries(panels), wing));
     function hingeAt([x, front, back, height]: Section): Point {
       return [x, height + 0.01425 * (back - front), lerp(front, back, 0.75)];
@@ -369,8 +385,6 @@ export function createAircraftVisual(id: AircraftId, sky: SkyUniforms) {
       if (bush) {
         stay([side * 0.44, -0.374, -0.362], [strut[0], 0.65, 0.586], 0.023, 0.045, trimPaint);
         stay([side * 2.19, 0.257, -0.22], [side * 2.19, 0.64, -0.22], 0.016, 0.019, chrome);
-        stay([side * 0.44, -0.49, 0.1], [side * 0.83, -0.67, 0.1], 0.028, 0.03, trimPaint);
-        stay([side * 0.83, -0.67, -0.14], [side * 0.83, -0.67, 0.32], 0.023, 0.042, trimPaint);
       }
     }
     const lensX = side * (span - (poyraz ? 0.127 : 0.023));
@@ -513,7 +527,13 @@ export function createAircraftVisual(id: AircraftId, sky: SkyUniforms) {
         }),
       });
   const model = aircraftModel(id);
-  const gearDrop = model.staticGroundCgHeightM + 0.047;
+  // The runway surface sits 24 mm above the terrain. Leave a small tire footprint.
+  const gearDrop = model.staticGroundCgHeightM + (sport ? 0.026 : 0.033);
+  const gearMetal = new MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.57,
+    metalness: 0.21,
+  });
   // JSBSim XML ground-contact order: nose, left, right. Distances are relative to the CG.
   const wheels = [0, -1, 1].map((side) => {
     const gear = new Group();
@@ -522,46 +542,22 @@ export function createAircraftVisual(id: AircraftId, sky: SkyUniforms) {
     const z = side ? 0.207 : -1.407;
     const r = bush ? (side ? 0.353 : 0.268) : side ? 0.208 : 0.17;
     gear.position.set(x, -gearDrop + r, z);
-    if (side) {
-      const axle: Point = [bush ? x * 0.86 : x, -gearDrop + r + 0.035, z];
-      stay([0.338 * side, -0.36, 0.224], axle, 0.043, 0.102, bush ? trimPaint : enamelPaint);
-      if (bush) {
-        stay([side * 0.36, -0.37, 0.83], axle, 0.021, 0.026, trimPaint);
-        stay([side * 0.36, -0.37, -0.38], axle, 0.021, 0.026, chrome);
-      }
+    const drop = gearDrop - r - 0.36;
+    const leg = side ? mainLeg(x, drop, bush, bush ? trim : paint, gearMetal) : null;
+    if (leg) {
+      root.add(leg);
       oval([0.44 * side, -0.486, 0.215], [0.102, 0.096, 0.162], enamelPaint);
     } else {
-      stay([0, -0.312, -1.297], [0, -1.018, -1.397], 0.049, 0.054, chrome);
-      stay([0, -0.339, -1.297], [0, -0.843, -1.364], 0.068, 0.075, enamelPaint);
-      gear.add(
-        new Mesh(new CylinderGeometry(0.043, 0.042, 0.341, 12).translate(0, 0.188, 0), chrome),
-      );
+      stay([0, -0.32, -1.36], [0, -0.795, -1.407], 0.063, 0.074, enamelPaint);
+      stay([0, -0.777, -1.407], [0, -0.83, -1.407], 0.069, 0.074, black);
+      gear.add(noseFork(r, bush, paint, gearMetal));
     }
-    const tire = new Mesh(
-      new TorusGeometry(r * 0.69, r * 0.31, 12, 28)
-        .rotateY(Math.PI / 2)
-        .scale(bush ? 1.42 : 1, 1, 1),
-      black,
-    );
-    const hub = new Mesh(
-      new CylinderGeometry(r * 0.53, r * 0.53, bush ? r * 0.94 : 0.124, 20).rotateZ(Math.PI / 2),
-      chrome,
-    );
-    tire.add(hub);
+    if (leg) leg.name = side < 0 ? 'Left leg' : 'Right leg';
+    const tire = createWheel(r, bush, accent, gearMetal);
+    tire.name = side === 0 ? 'Nose wheel' : side < 0 ? 'Left wheel' : 'Right wheel';
     gear.add(tire);
-    tire.castShadow = true;
-    if (!wheelPaint) {
-      const rim = new Mesh(
-        new CylinderGeometry(r * 0.32, r * 0.32, r * 0.96, 20).rotateZ(Math.PI / 2),
-        trimPaint,
-      );
-      const cap = new Mesh(
-        new CylinderGeometry(r * 0.17, r * 0.17, r * 1.02, 14).rotateZ(Math.PI / 2),
-        accentPaint,
-      );
-      tire.add(rim, cap);
-      return { gear, tire, r };
-    }
+    const wheel = { gear, tire, r, leg, drop, speed: 0 };
+    if (!wheelPaint) return wheel;
     // Streamlined wheel spats, with the wheel tread exposed beneath.
     const shell = loft(
       [
@@ -579,7 +575,7 @@ export function createAircraftVisual(id: AircraftId, sky: SkyUniforms) {
     fairing.castShadow = true;
     fairing.scale.setScalar(r / 0.208);
     gear.add(fairing);
-    return { gear, tire, r };
+    return wheel;
   });
 
   const prop = new Group();
@@ -595,58 +591,117 @@ export function createAircraftVisual(id: AircraftId, sky: SkyUniforms) {
     ]).translate(0, 0.063, -1.995),
     trimPaint,
   );
-  const bladePaint = new MeshStandardMaterial({
-    color: '#13202d',
-    transparent: true,
-    forceSinglePass: true,
-    side: DoubleSide,
-  });
-  const propTip = new MeshStandardMaterial({
-    color: accent,
-    transparent: true,
-    forceSinglePass: true,
-    side: DoubleSide,
-  });
-  for (const side of [-1, 1]) {
-    const sections: Section[] = [
-      [0.082, -0.043, 0.05, 0, 0.38],
-      [0.36, -0.083, 0.061, 0, 0.204],
-      [0.87, -0.04, 0.051, 0, 0.141],
-    ];
-    const tips: Section[] = [
-      sections[2],
-      [0.946, -0.025, 0.046, 0, 0.091],
-      [0.952, -0.009, 0.023, 0, 0.01],
-    ];
-    for (const [outline, material] of [
-      [sections, bladePaint],
-      [tips, propTip],
-    ] as const) {
-      const geo = airfoil(outline, 0, 1, 0)
-        .rotateX(1.287)
-        .rotateZ((side * Math.PI) / 2);
-      prop.add(new Mesh(geo, material));
-    }
+  // Two twisted, fixed-pitch blades. Both tips, the leading edges and the
+  // painted bands are vertex colors on one mesh, also used when windmilling.
+  const blade = airfoil(
+    [
+      [0.088, -0.031, 0.031, 0, 0.68],
+      [0.17, -0.048, 0.048, 0, 0.38],
+      [0.34, -0.076, 0.064, 0, 0.21],
+      [0.53, -0.071, 0.063, 0, 0.17],
+      [0.755, -0.048, 0.055, 0, 0.14],
+      [0.786, -0.046, 0.054, 0, 0.14],
+      [0.787, -0.046, 0.054, 0, 0.14],
+      [0.814, -0.044, 0.053, 0, 0.14],
+      [0.815, -0.044, 0.053, 0, 0.14],
+      [0.858, -0.04, 0.051, 0, 0.13],
+      [0.859, -0.04, 0.051, 0, 0.13],
+      [0.935, -0.03, 0.043, 0, 0.1],
+      [0.952, -0.013, 0.023, 0, 0.04],
+    ],
+    0,
+    1,
+    0.012,
+  );
+  const positions = blade.getAttribute('position');
+  const colors = new Float32Array(positions.count * 3);
+  const pigment = new Color();
+  for (let i = 0; i < positions.count; i++) {
+    const r = positions.getX(i),
+      y = positions.getY(i),
+      z = positions.getZ(i);
+    // The blade on +X travels down as the propeller turns about -Z.
+    const twist = -Math.atan(r / 0.288);
+    positions.setXYZ(
+      i,
+      r,
+      y * Math.cos(twist) - z * Math.sin(twist),
+      y * Math.sin(twist) + z * Math.cos(twist),
+    );
+    const edge = blade.getAttribute('uv').getY(i) > 0.95;
+    pigment.set(
+      r > 0.8585 ? accent : r > 0.7865 && r < 0.8145 ? '#f8f0da' : edge ? '#909698' : '#1b222d',
+    );
+    pigment.toArray(colors, i * 3);
   }
-  const blur = new MeshBasicMaterial({
-    map: paintMap(256, 256, (c) => {
-      const gradient = c.createRadialGradient(128, 128, 0, 128, 128, 128);
-      gradient.addColorStop(0, '#19242e');
-      gradient.addColorStop(0.28, '#243a46');
-      gradient.addColorStop(0.89, 'rgba(62,72,81,.28)');
-      gradient.addColorStop(0.91, 'rgba(226,92,30,.4)');
-      gradient.addColorStop(1, 'rgba(226,92,30,.1)');
-      c.fillStyle = gradient;
-      c.fillRect(0, 0, 256, 256);
-    }),
+  blade.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  blade.computeVertexNormals();
+  const bladePaint = new MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.43,
+    metalness: 0.29,
+    transparent: true,
+    forceSinglePass: true,
+    side: DoubleSide,
+  });
+  const blades = new Mesh(mergeGeometries([blade, blade.clone().rotateZ(Math.PI)]), bladePaint);
+  blades.name = 'Propeller blades';
+  prop.add(blades);
+  // At speed the two lobes widen to a continuous translucent disk. One
+  // analytic sample per pixel avoids temporal aliasing even at 30 FPS.
+  const blur = new ShaderMaterial({
+    uniforms: {
+      axis: { value: new Vector2() },
+      smear: { value: 0 },
+      strength: { value: 0 },
+      stripe: { value: new Color(accent) },
+      daylight: sky.daylight,
+    },
     side: DoubleSide,
     transparent: true,
     depthWrite: false,
     forceSinglePass: true,
+    vertexShader: `
+      varying vec2 local;
+      void main(){
+        local=uv*2.-1.;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader: `
+      uniform vec2 axis;
+      uniform float smear,strength,daylight;
+      uniform vec3 stripe;
+      varying vec2 local;
+      void main(){
+        float r=length(local);
+        float edge=smoothstep(.126,.19,r)*(1.-smoothstep(.975,1.,r));
+        float alignment=abs(dot(local,axis))/max(.01,r);
+        float sector=smoothstep(.84-.77*smear,.995,alignment);
+        float arc=mix(.08+1.52*sector,1.,smoothstep(.1,1.,smear));
+        float band=smoothstep(.814,.832,r)*(1.-smoothstep(.853,.868,r));
+        float tip=smoothstep(.891,.914,r);
+        vec3 tint=mix(vec3(.036,.048,.064),vec3(.94,.92,.84),band);
+        tint=mix(tint,stripe,tip)*(.065+.94*daylight);
+        float density=.091+.24*(1.-r)*(1.-r)-band*.036+tip*.007;
+        gl_FragColor=vec4(tint,strength*edge*arc*density);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
   });
-  const disk = new Mesh(new CircleGeometry(0.952, 64), blur);
+  const disk = new Mesh(new CircleGeometry(0.9525, 64), blur);
+  disk.name = 'Propeller disk';
   disk.position.copy(prop.position);
   root.add(disk);
+
+  // Rear position light, followed by the two recessed landing lamps.
+  oval([0, -0.031, 5.225], [0.04, 0.04, 0.055], chrome);
+  lamps.push(0, -0.031, 5.284);
+  for (const side of [-1, 1]) {
+    const x = side * 0.233;
+    oval([x, -0.105, -1.887], [0.078, 0.079, 0.052], black);
+    oval([x, -0.105, -1.919], [0.062, 0.062, 0.028], chrome);
+    lamps.push(x, -0.105, -1.95);
+  }
 
   for (const [material, geos] of parts) {
     const batch = new Mesh(mergeGeometries(geos), material);
@@ -675,41 +730,72 @@ export function createAircraftVisual(id: AircraftId, sky: SkyUniforms) {
   silhouette.layers.set(SHADOW_ONLY_LAYER);
   silhouette.castShadow = true;
   root.add(silhouette);
-  // Five navigation lights in one depth-tested draw. Additive falloff keeps
-  // the halo local to the lamps without a full-screen bloom buffer.
+  // All eight lamps share a depth-tested draw. The nav sectors are expressed
+  // in aircraft space so they follow pitch and bank, including in a roll.
   const lights = new Points(
     new BufferGeometry().setAttribute('position', new Float32BufferAttribute(lamps, 3)),
     new ShaderMaterial({
-      uniforms: { phase: { value: 0 }, daylight: sky.daylight },
+      uniforms: { phase: { value: 0 }, daylight: sky.daylight, landingLights },
       transparent: true,
       depthWrite: false,
       blending: AdditiveBlending,
       vertexShader: `
         uniform float phase, daylight;
+        uniform bool landingLights;
         varying vec3 tint;
-        varying float glow;
         void main() {
-          bool beacon = gl_VertexID == 0;
-          bool strobe = gl_VertexID == 2 || gl_VertexID == 4;
-          bool flash = beacon ? phase < .105 : strobe && (abs(phase-.55)<.04 || abs(phase-.71)<.04);
-          tint = strobe ? vec3(.85,.94,1.) : gl_VertexID == 3 ? vec3(.02,1.,.26) : vec3(1.,.02,.006);
-          glow = flash ? 1. : strobe ? 0. : .32;
-          vec4 p = modelViewMatrix * vec4(position,1.);
-          gl_Position = projectionMatrix * p;
-          gl_PointSize = clamp(540./-p.z,16.,80.) * (flash ? 1.25 : .75) * (1.15-.38*daylight);
+          int lamp=gl_VertexID;
+          vec3 eye=normalize((cameraPosition-modelMatrix[3].xyz)*mat3(modelMatrix));
+          vec4 p=modelViewMatrix*vec4(position,1.);
+          float power, size;
+          if (lamp==0) {
+            float pulse=1.-smoothstep(.0,.145,abs(phase-.17));
+            tint=vec3(1.,.012,.002);
+            power=.065+1.8*pulse;
+            size=.74+.62*pulse;
+          } else if (lamp==2 || lamp==4) {
+            float delay=min(abs(phase-.67),abs(phase-.84));
+            float rear=smoothstep(.36,.68,eye.z);
+            power=.22*rear+2.35*(1.-smoothstep(.018,.059,delay));
+            tint=vec3(.83,.91,1.);
+            size=.65+.9*smoothstep(.22,1.,power);
+          } else if (lamp>=6) {
+            float facing=smoothstep(.28,.99,-eye.z);
+            power=landingLights ? facing*(1.25+2.7*pow(max(0.,-eye.z),18.))*mix(1.,.24,daylight) : 0.;
+            tint=vec3(1.,.87,.7);
+            size=1.3+facing*.67;
+          } else if (lamp==5) {
+            tint=vec3(.98,.93,.81);
+            power=.72*smoothstep(.28,.57,eye.z);
+            size=.72;
+          } else {
+            float sector=smoothstep(-.3,.08,eye.x*(lamp==1 ? -1. : 1.));
+            power=.56*sector*(1.-smoothstep(.37,.66,eye.z));
+            tint=lamp==1 ? vec3(1.,.008,.003) : vec3(.006,1.,.19);
+            size=.89;
+          }
+          // Keep the glow just above the lens surface at oblique angles.
+          p.xyz*=1.-.046/max(length(p.xyz),.1);
+          tint*=power;
+          gl_Position=projectionMatrix*p;
+          gl_PointSize=clamp(315.*projectionMatrix[1][1]/max(.5,-p.z),15.,90.)*
+            size*mix(1.22,.7,daylight);
+          if (power<.001) gl_Position=vec4(2.,2.,2.,1.);
         }`,
       fragmentShader: `
         varying vec3 tint;
-        varying float glow;
         void main(){
-          float r = length(gl_PointCoord-.5)*2.;
-          float intensity = 4. * (1.-smoothstep(.08,.27,r)) + .7*pow(max(0.,1.-r),3.);
-          gl_FragColor = vec4(tint * intensity * glow,1.);
+          vec2 d=gl_PointCoord*2.-1.;
+          float r=dot(d,d);
+          float core=3.3*(1.-smoothstep(.002,.023,r));
+          float halo=.6*exp2(-16.*r)+.13*exp2(-5.*r);
+          gl_FragColor=vec4(tint*(core+halo)*(1.-smoothstep(.65,1.,r)),1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
     }),
   );
+  lights.name = 'Aircraft lamps';
   root.add(lights);
   const contact = createContactShadow(wheels);
   const travel = model.maxStrutTravelFt * FT_TO_M;
@@ -735,9 +821,15 @@ export function createAircraftVisual(id: AircraftId, sky: SkyUniforms) {
       contact.mesh.material.dispose();
     },
     contact: contact.mesh,
+    reset() {
+      for (const wheel of wheels) {
+        wheel.speed = 0;
+        wheel.tire.rotation.x = 0;
+      }
+    },
     setCockpit(inside: boolean) {
       if (inside && !cockpit) {
-        cockpit = createCockpit(id, sky);
+        cockpit = createCockpit(id, sky, landingLights);
         cockpit.root.add(
           new Mesh(loft([...cowling, [-0.72, 0.52, -0.49, 0.251, 0.72]]), enamelPaint),
         );
@@ -759,22 +851,38 @@ export function createAircraftVisual(id: AircraftId, sky: SkyUniforms) {
       }
       rudder(state.rudder * 16 * DEG2RAD);
       wheels[0].gear.rotation.y = -state.noseSteerRad;
-      const speed = Math.hypot(state.velocity.x, state.velocity.z);
       for (let i = 0; i < wheels.length; i++) {
-        const { gear, tire, r } = wheels[i];
-        gear.position.y = -gearDrop + r + travel * state.gearCompression[i];
-        if (state.gearCompression[i] > 0) tire.rotation.x -= (dt * speed) / r;
+        const wheel = wheels[i];
+        const { gear, tire, r, leg, drop } = wheel;
+        const stroke = travel * state.gearCompression[i];
+        gear.position.y = -gearDrop + r + stroke;
+        if (leg) {
+          // Spring steel legs splay slightly as they flex, moving the contact patch.
+          const side = i === 1 ? -1 : 1;
+          const spread = 0.28 * stroke;
+          gear.position.x = side * (1.118 + spread);
+          leg.scale.set(1 + spread / (1.118 - 0.338), 1 - stroke / drop, 1);
+        }
+        wheel.speed = wheelSpeed(state, gear.position, i, wheel.speed, dt);
+        tire.rotation.x = (tire.rotation.x - (dt * wheel.speed) / r) % TAU;
       }
       contact.update(state, root.quaternion, environment);
       const phase = lights.material.uniforms.phase;
       phase.value = (phase.value + dt) % 1.3;
-      const spin = clamp((state.rpm - 150) / 750, 0, 1);
-      for (const blade of prop.children) blade.castShadow = spin < 0.5;
+      const transition = clamp((state.rpm - 125) / 640, 0, 1);
+      const spin = transition * transition * (3 - 2 * transition);
       prop.rotation.z = (prop.rotation.z - (dt * state.rpm * TAU) / 60) % TAU;
-      bladePaint.opacity = 1 - (inside ? 0.99 : 0.924) * spin;
-      propTip.opacity = 1 - (inside ? 0.97 : 0.864) * spin;
-      blur.opacity = spin * (inside ? 0.065 : 0.185);
+      blades.visible = spin < 1;
+      blades.castShadow = spin < 0.45;
+      bladePaint.opacity = 1 - spin;
+      bladePaint.depthWrite = spin === 0;
       disk.visible = spin > 0;
+      blur.uniforms.strength.value = spin * (inside ? 0.28 : 1);
+      if (disk.visible) {
+        const angle = prop.rotation.z + 0.22;
+        blur.uniforms.axis.value.set(Math.cos(angle), Math.sin(angle));
+        blur.uniforms.smear.value = clamp((state.rpm - 120) / 950, 0, 1);
+      }
     },
   };
 }

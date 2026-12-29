@@ -97,6 +97,7 @@ export function createTerrainMesh(
       uniform bool volumetric;
       uniform sampler2D weather;
       uniform vec2 cloudOffset;
+      uniform float cloudCover;
       uniform bool balanced;
       varying float sunlight;
       varying vec2 groundXZ;
@@ -149,7 +150,7 @@ export function createTerrainMesh(
       // Project the same moving weather field along the sun, once per vertex.
       if (volumetric && sun.y>.06 && y<2050.) {
         vec2 projected = groundXZ + cloudOffset + sun.xz*((2050.-y)/sun.y);
-        float cover = textureLod(weather,projected/${CLOUD_SPAN}.,0.).r;
+        float cover = textureLod(weather,projected/${CLOUD_SPAN}.,0.).r + cloudCover;
         sunlight *= 1.-.51*smoothstep(.52,.75,cover)*smoothstep(.06,.24,sun.y)
                      *(1.-smoothstep(1550.,2050.,y));
       }

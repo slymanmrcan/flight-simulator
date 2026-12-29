@@ -79,6 +79,94 @@ describe('FlightControls', () => {
     expect(controls.update(1, state).pitch).toBeLessThan(0.03);
   });
 
+  it('takes over from the actual surfaces when switching modes with keys held', () => {
+    const s = createEmptyFlightState();
+    s.onGround = false;
+    s.altitudeAGL = 640;
+    s.ias = s.tas = 51;
+    controls.setThrottle(0.75);
+    key('ArrowDown');
+    key('ArrowRight');
+    const before = { ...controls.update(2, s) };
+    controls.toggleMode();
+    const after = controls.update(FIXED_STEP_DT, s);
+    expect(Math.abs(after.pitch - before.pitch)).toBeLessThan(0.01);
+    expect(Math.abs(after.roll - before.roll)).toBeLessThan(0.02);
+    expect(after.pitchTrim).toBe(before.pitchTrim);
+    expect(controls.update(1, s).roll).toBe(1);
+    key('ArrowRight', false);
+    key('ArrowLeft');
+    expect(controls.update(0.3, s).roll).toBeLessThan(0);
+    expect(controls.update(1, s).roll).toBe(-1);
+  });
+
+  it('keeps the C172 steady on manual takeover after takeoff, with pitch trim fixed', async () => {
+    const environment = new FlatRunwayEnvironment();
+    const init = getRunwayThresholdSpawn(MAIN_RUNWAY, C172_CLEANROOM_MODEL.staticGroundCgHeightM);
+    const fdm = await JsbsimFlightDynamics.create(init, { environment });
+    const sim = new SimulationLoop(fdm, { environment });
+    const s = sim.getPhysicsState();
+    const advance = (seconds: number) => {
+      for (let i = 0; i < seconds * 120; i++) sim.update(FIXED_STEP_DT, controls.update);
+    };
+    try {
+      controls.reset(init);
+      key('KeyW');
+      advance(24);
+      key('KeyW', false);
+      key('ArrowDown');
+      advance(3);
+      key('ArrowDown', false);
+      advance(5);
+      expect(s.onGround).toBe(false);
+      const trim = controls.pitchTrim;
+      controls.toggleMode();
+      advance(10);
+      expect(Math.abs(s.roll)).toBeLessThan(3 * DEG2RAD);
+      expect(s.verticalSpeed).toBeGreaterThan(1);
+      expect(controls.pitchTrim).toBe(trim);
+    } finally {
+      fdm.dispose();
+    }
+  });
+
+  it('allows fine manual pitch and roll corrections without levelling the wings on release', async () => {
+    const init = {
+      position: { x: 0, y: 640, z: 0 },
+      airspeed: 51,
+      throttle: 0.75,
+      pitchTrim: -0.058,
+    };
+    const fdm = await JsbsimFlightDynamics.create(init);
+    const sim = new SimulationLoop(fdm);
+    const s = sim.getPhysicsState();
+    try {
+      controls.reset(init);
+      for (let i = 0; i < 8 * 120; i++) sim.update(FIXED_STEP_DT, controls.update);
+      controls.toggleMode();
+      const trim = controls.pitchTrim;
+      for (let i = 0; i < 10 * 120; i++) sim.update(FIXED_STEP_DT, controls.update);
+      expect(Math.abs(s.roll)).toBeLessThan(DEG2RAD);
+      const pitch = s.pitch;
+      key('ArrowDown');
+      key('ArrowRight');
+      let peakLoad = 0;
+      for (let i = 0; i < 3 * 120; i++) {
+        if (i === 18) controls.releaseKeys();
+        sim.update(FIXED_STEP_DT, controls.update);
+        peakLoad = Math.max(peakLoad, s.gLoad);
+      }
+      expect(peakLoad).toBeGreaterThan(1.05);
+      expect(peakLoad).toBeLessThan(1.2);
+      expect(s.pitch - pitch).toBeGreaterThan(0.2 * DEG2RAD);
+      expect(s.roll).toBeGreaterThan(DEG2RAD);
+      expect(s.roll).toBeLessThan(3 * DEG2RAD);
+      expect(controls.pitchTrim).toBe(trim);
+    } finally {
+      fdm.dispose();
+    }
+  });
+
   it('steers on the ground, banks in flight and releases touch inputs without cutting power', () => {
     controls.toggleMode();
     const state = createEmptyFlightState();
@@ -152,6 +240,73 @@ describe('FlightControls', () => {
       expect(stopped.crashed).toBe(false);
       expect(Math.abs(stopped.position.x)).toBeLessThan(MAIN_RUNWAY.widthM / 2);
       expect(-stopped.position.z).toBeLessThan(MAIN_RUNWAY.lengthM);
+    } finally {
+      fdm.dispose();
+    }
+  });
+
+  it('continues a full-power C172 climb after releasing the takeoff key', async () => {
+    const init = getRunwayThresholdSpawn(MAIN_RUNWAY, C172_CLEANROOM_MODEL.staticGroundCgHeightM);
+    const fdm = await JsbsimFlightDynamics.create(init);
+    const sim = new SimulationLoop(fdm);
+    const s = sim.getPhysicsState();
+    try {
+      key('KeyW');
+      let rotated = false;
+      let released = false;
+      for (let i = 0; i < 80 * 60; i++) {
+        sim.update(1 / 60, controls.update);
+        if (!rotated && s.ias * MPS_TO_KT >= 55) {
+          key('KeyW', false);
+          key('ArrowDown');
+          rotated = true;
+        }
+        if (!released && s.altitudeAGL > 3.5) {
+          key('ArrowDown', false);
+          released = true;
+        }
+        if (released && (s.stalling || s.onGround || s.verticalSpeed <= 0)) {
+          throw new Error('Lost the initial climb');
+        }
+      }
+      expect(released).toBe(true);
+      expect(s.crashed).toBe(false);
+      expect(s.ias * MPS_TO_KT).toBeGreaterThan(68);
+      expect(s.altitudeAGL).toBeGreaterThan(135);
+      expect(s.verticalSpeed).toBeGreaterThan(2.9);
+      expect(s.verticalSpeed).toBeLessThan(3.8);
+    } finally {
+      fdm.dispose();
+    }
+  });
+
+  it('dives on sustained forward input, gains speed and recovers gently on release', async () => {
+    const init = { position: { x: 0, y: 640, z: 0 }, airspeed: 51, throttle: 0.75 };
+    const fdm = await JsbsimFlightDynamics.create(init);
+    const sim = new SimulationLoop(fdm);
+    const s = sim.getPhysicsState();
+    controls.reset(init);
+    try {
+      for (let i = 0; i < 8 * 60; i++) sim.update(1 / 60, controls.update);
+      const { altitudeMSL, ias } = s;
+      key('ArrowUp');
+      let minLoad = 1;
+      let maxLoad = 1;
+      for (let i = 0; i < 15 * 120; i++) {
+        if (i === 10 * 120) {
+          expect(altitudeMSL - s.altitudeMSL).toBeGreaterThan(150);
+          expect(s.ias).toBeGreaterThan(ias);
+          expect(s.pitch).toBeLessThan(-10 * DEG2RAD);
+          key('ArrowUp', false);
+        }
+        sim.update(FIXED_STEP_DT, controls.update);
+        minLoad = Math.min(minLoad, s.gLoad);
+        maxLoad = Math.max(maxLoad, s.gLoad);
+      }
+      expect(minLoad).toBeGreaterThan(0);
+      expect(maxLoad).toBeLessThan(3);
+      expect(Math.abs(s.verticalSpeed)).toBeLessThan(0.5);
+      expect(s.crashed).toBe(false);
     } finally {
       fdm.dispose();
     }

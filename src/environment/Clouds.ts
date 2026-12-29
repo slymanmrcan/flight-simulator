@@ -17,6 +17,7 @@ import {
 } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import type { SkyUniforms } from './Daylight';
+import { WEATHER, type WeatherId } from './Weather';
 import { WEATHER_SIZE, VOLUME_SIZE, type cloudNoise } from './cloudNoise';
 
 export const CLOUD_SPAN = 24000;
@@ -31,6 +32,7 @@ const march = `
   uniform vec3 eye;
   uniform vec3 sun;
   uniform sampler2D weather;
+  uniform float cloudCover;
   uniform highp sampler3D billows;
   uniform vec2 cloudOffset;
   uniform sampler2D history;
@@ -46,7 +48,7 @@ const march = `
     if (h >= 1. || h <= 0.) return 0.;
     float cover = textureLod(weather, p.xz / ${CLOUD_SPAN}., 0.).r;
     // A shallow condensation floor and increasingly sparse, rounded turrets.
-    float body = cover - .614 - .46*h*h - .58*(1.-smoothstep(0.,.145,h));
+    float body = cover + cloudCover - .614 - .46*h*h - .58*(1.-smoothstep(0.,.145,h));
     if (body < -.25) return 0.;
     float shape = textureLod(billows, p / 3000., 0.).r;
     body += .49*(shape-.48);
@@ -124,6 +126,7 @@ export function createClouds(light: SkyUniforms, noise: ReturnType<typeof cloudN
     weather: { value: weather },
     cloudOffset: { value: offset },
     volumetric: { value: false },
+    cloudCover: { value: 0 },
   };
   const target = () => new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
   let read = target(),
@@ -168,7 +171,7 @@ export function createClouds(light: SkyUniforms, noise: ReturnType<typeof cloudN
   const mesh = new Mesh(
     new PlaneGeometry(2, 2),
     new ShaderMaterial({
-      uniforms: { ...light, result, unproject: { value: unproject } },
+      uniforms: { ...light, ...uniforms, result, unproject: { value: unproject } },
       transparent: true,
       depthWrite: false,
       vertexShader: `
@@ -193,6 +196,9 @@ export function createClouds(light: SkyUniforms, noise: ReturnType<typeof cloudN
       uniform vec3 horizonTint;
       uniform float daylight;
       uniform float twilight;
+      uniform float overcast;
+      uniform sampler2D weather;
+      uniform vec2 cloudOffset;
       void main() {
         vec4 cloud = texture2D(result,tex);
         if (cloud.a < .002) discard;
@@ -208,7 +214,15 @@ export function createClouds(light: SkyUniforms, noise: ReturnType<typeof cloudN
         float lit = (1.43+3.2*glow)*average.g + .12*average.r;
         lit *= .58+.54*smoothstep(.06,.52,average.r);
         vec3 color = shade + sunTint*lit*(daylight+.38*twilight);
-        float haze = 1.-exp(-dist*.000046);
+        if (overcast > .0) {
+          // Retain detail on the unlit underside of a thick deck.
+          vec2 uv = (cameraPosition.xz+cloudOffset+d.xz*dist)/${CLOUD_SPAN}.;
+          float bank = texture2D(weather,uv*2.).r*.7 + texture2D(weather,uv*7.).r*.3;
+          vec3 diffuse = vec3(.016,.024,.04) + daylight * vec3(.19,.225,.255)
+            * (1.21 - bank*1.24 + average.r*.72 + min(average.g,1.)*.65);
+          color = mix(color,diffuse,overcast);
+        }
+        float haze = 1.-exp(-dist*(.000046+.000057*overcast));
         color = mix(color,horizonTint*(1.+.1*daylight),haze);
         gl_FragColor = vec4(color,cloud.a);
       }
@@ -222,21 +236,27 @@ export function createClouds(light: SkyUniforms, noise: ReturnType<typeof cloudN
   return {
     mesh,
     uniforms,
-    update(dt: number) {
-      offset.x = (offset.x - dt * 8) % CLOUD_SPAN;
-      offset.y = (offset.y + dt * 3) % CLOUD_SPAN;
+    update(dt: number, preset: WeatherId = 'scattered') {
+      const { east, south, cover } = WEATHER[preset];
+      if (cover !== uniforms.cloudCover.value) {
+        uniforms.cloudCover.value = cover;
+        frame.value = 0;
+      }
+      offset.x = (offset.x - dt * (east ? east * 1.5 : 8)) % CLOUD_SPAN;
+      offset.y = (offset.y - dt * (south ? south * 1.5 : -3)) % CLOUD_SPAN;
     },
     render(renderer: WebGLRenderer, camera: Camera) {
       // Only the balanced HDR path has a floating-point render target.
       const hdr = renderer.getRenderTarget();
-      mesh.visible = uniforms.volumetric.value = !!hdr;
+      mesh.visible = uniforms.volumetric.value = !!hdr && uniforms.cloudCover.value >= 0;
       if (!hdr) {
-        if (frame.value) billows.dispose();
+        if (read.width > 1) billows.dispose();
         read.setSize(1, 1);
         write.setSize(1, 1);
         frame.value = 0;
         return;
       }
+      if (!mesh.visible) return;
       const w = Math.ceil(hdr.width / 3),
         h = Math.ceil(hdr.height / 3);
       eye.setFromMatrixPosition(camera.matrixWorld);

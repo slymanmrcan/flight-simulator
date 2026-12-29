@@ -207,8 +207,179 @@ test('Kokpit — gerçek uçuş verisi, kumandalar ve kamera geçişleri', async
   expect((await read()).textures).toBe(flight.textures);
 });
 
+test('İniş takımı ve pervane motor devrini, teması ve sıkışmayı izler', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => window.__ALTITUDE__?.sim.stats.simTime > 0.8);
+  const read = () =>
+    page.evaluate(() => {
+      const { engine, sim } = window.__ALTITUDE__;
+      const s = sim.getInterpolatedState();
+      const find = (name) => engine.scene.getObjectByName(name);
+      const tire = find('Left wheel');
+      const leg = find('Left leg');
+      const disk = find('Propeller disk');
+      return {
+        rpm: s.rpm,
+        disk: disk.visible,
+        blur: disk.material.uniforms.strength.value,
+        blades: find('Propeller blades').visible,
+        angle: find('Propeller blades').parent.rotation.z,
+        rolling: tire.rotation.x,
+        axle: tire.parent.position.y,
+        extension: leg.scale.y,
+        compression: s.gearCompression[1],
+        steer: find('Nose wheel').parent.rotation.y,
+        requested: s.noseSteerRad,
+      };
+    });
+  const keys = page.keyboard;
+  const idle = await read();
+  expect(idle.disk).toBe(true);
+  expect(idle.blur).toBeGreaterThan(0.85);
+  expect(idle.extension).toBeLessThan(1);
+  await keys.press('i');
+  await expect.poll(async () => (await read()).rpm, { timeout: 15000 }).toBeLessThan(1);
+  const stopped = await read();
+  expect(stopped.blades).toBe(true);
+  expect(stopped.disk).toBe(false);
+  expect(stopped.blur).toBe(0);
+  await keys.press('r');
+  await keys.down('w');
+  await page.waitForFunction(() => window.__ALTITUDE__.sim.getPhysicsState().tas > 3);
+  await keys.up('w');
+  await keys.down('d');
+  await expect.poll(async () => Math.abs((await read()).steer)).toBeGreaterThan(0.01);
+  const taxi = await read();
+  await keys.up('d');
+  expect(taxi.steer).toBeCloseTo(-taxi.requested, 5);
+  expect(taxi.blades).toBe(false);
+  expect(Math.abs(taxi.rolling)).toBeGreaterThan(0.01);
+  await keys.press('p');
+  const frozen = await read();
+  await page.waitForTimeout(180);
+  expect(await read()).toEqual(frozen);
+  await page.locator('[data-action=bay]').click();
+  // Reset changes the altitude immediately. The visual follows on the next frame.
+  await page.waitForFunction(() => {
+    const { sim } = window.__ALTITUDE__;
+    return sim.stats.stepsTotal > 0 && sim.getInterpolatedState().altitudeAGL > 100;
+  });
+  const air = await read();
+  expect(air.compression).toBe(0);
+  expect(air.rolling).toBe(0);
+  expect(air.extension).toBeCloseTo(1);
+  expect(idle.axle - air.axle).toBeCloseTo(idle.compression * 0.65 * 0.3048, 5);
+});
+
+test('İniş farları gece pisti aydınlatır ve duraklatmada da açılıp kapanır', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => window.__ALTITUDE__?.sim.stats.simTime > 0.6);
+  const keys = page.keyboard;
+  await keys.press('c');
+  await page.waitForFunction(
+    () => window.__ALTITUDE__.engine.scene.getObjectByName('Cockpit')?.visible,
+  );
+  await keys.press('p');
+  await page.locator('#solar-time').fill('1350');
+  const button = page.locator('#landing-lights');
+  const sample = () =>
+    page.evaluate(() => {
+      const { engine, sim } = window.__ALTITUDE__;
+      engine.draw();
+      const { renderer, scene, camera } = engine;
+      const gl = renderer.getContext();
+      const pixels = new Uint8Array(128 * 4);
+      // Project the same strip of asphalt 22 m ahead for any pilot eye height or FOV.
+      const s = sim.getInterpolatedState();
+      const asphalt = camera.position.clone().copy(s.position);
+      asphalt.y -= s.altitudeAGL;
+      asphalt.z -= 22;
+      asphalt.project(camera);
+      gl.readPixels(
+        gl.drawingBufferWidth * (1 + asphalt.x) * 0.5 - 64,
+        gl.drawingBufferHeight * (1 + asphalt.y) * 0.5,
+        128,
+        1,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        pixels,
+      );
+      let light = 0;
+      for (let i = 0; i < pixels.length; i += 4) light += pixels[i] / 128;
+      const lamps = scene.getObjectByName('Aircraft lamps');
+      return {
+        light,
+        enabled: lamps.material.uniforms.landingLights.value,
+        count: lamps.geometry.attributes.position.count,
+        calls: renderer.info.render.calls,
+        textures: renderer.info.memory.textures,
+        error: gl.getError(),
+      };
+    });
+  const lit = await sample();
+  await button.click();
+  const dark = await sample();
+  expect(lit.error).toBe(0);
+  expect(lit.count).toBe(8);
+  expect(lit.enabled).toBe(true);
+  expect(dark.enabled).toBe(false);
+  expect(lit.light).toBeGreaterThan(dark.light + 15);
+  expect(dark.textures).toBe(lit.textures);
+  expect(dark.calls).toBe(lit.calls);
+  await keys.press('l');
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+  await keys.press('p');
+  await keys.press('l');
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  expect((await sample()).enabled).toBe(true);
+});
+
 test.describe('Çizim yükü', () => {
   test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+  test('Uzak ağaçlar boyları değişmeden kademeli görünür', async ({ page }) => {
+    await page.goto('/');
+    await page.waitForFunction(() => window.__ALTITUDE__?.sim.stats.simTime > 0.5);
+    await page.keyboard.press('p');
+    const samples = await page.evaluate(() => {
+      const { engine, world } = window.__ALTITUDE__;
+      const { renderer, camera } = engine;
+      const gl = renderer.getContext();
+      // Isolate a single tree. Vary the draw distance with the camera fixed
+      // so perspective cannot change the height of the projected crown.
+      const tile = world.forests.children.find((m) => m.visible);
+      const tree = tile.geometry.attributes.tree;
+      tile.geometry.instanceCount = 1;
+      tile.geometry.setDrawRange(0, 6);
+      const height = Math.abs(tree.getW(0));
+      camera.position.set(tree.getX(0), tree.getY(0) + height / 2, tree.getZ(0) + 2 * height);
+      camera.quaternion.identity();
+      camera.aspect = 1;
+      camera.updateProjectionMatrix();
+      renderer.setDrawingBufferSize(256, 256, 1);
+      const distance = Math.hypot(height / 2, 2 * height);
+      function sample(fraction) {
+        tile.material[0].uniforms.range.value = distance / fraction;
+        renderer.render(tile, camera);
+        const pixels = new Uint8Array(256 * 256 * 4);
+        gl.readPixels(0, 0, 256, 256, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+        let count = 0;
+        let top = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+          if (!pixels[i + 1]) continue;
+          count++;
+          top = Math.floor(i / (256 * 4));
+        }
+        return { count, top };
+      }
+      return { near: sample(0.5), fading: sample(0.82), far: sample(1.1), error: gl.getError() };
+    });
+    expect(samples.error).toBe(0);
+    expect(samples.far.count).toBe(0);
+    expect(samples.fading.count).toBeGreaterThan(0);
+    expect(samples.fading.count).toBeLessThan(samples.near.count);
+    expect(Math.abs(samples.near.top - samples.fading.top)).toBeLessThan(5);
+  });
+
   test('Alçakta dalgalar yüzeyi değiştirir, sabit güneşte ilerler ve duraklatmada durur', async ({
     page,
   }) => {
@@ -528,6 +699,25 @@ test('Üç meydan, havada başlama ve son seçilen piste dönüş', async ({ pag
     expect((await state(page)).groundSurface).toBe('asphalt');
   }
   expect(errors).toEqual([]);
+});
+
+test('C172 — Gerçekçi modda Kıyı turu dengeli başlar ve trim pilota kalır', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => window.__ALTITUDE__?.sim.activeFdm.name === 'jsbsim-wasm');
+  await page.keyboard.press('t');
+  await page.keyboard.press('p');
+  await page.locator('[data-action=bay]').click();
+  await expect(page.locator('#mode')).toHaveText('Gerçekçi');
+  const trim = page.locator('#trim');
+  await expect(trim).toHaveText('-6%');
+  await page.waitForFunction(() => window.__ALTITUDE__.sim.stats.simTime >= 10);
+  const s = await state(page);
+  expect(Math.abs(s.altitudeMSL - 640)).toBeLessThan(5);
+  expect(Math.abs(s.roll)).toBeLessThan(Math.PI / 180);
+  expect(Math.abs(s.verticalSpeed)).toBeLessThan(1);
+  await page.keyboard.down('.');
+  await expect(trim).toHaveText(/^[1-9]\d*%$/);
+  await page.keyboard.up('.');
 });
 
 test('Kıyı slalomu — hızlı başlangıç, ilk halka, uçak değişimi ve serbest uçuş', async ({

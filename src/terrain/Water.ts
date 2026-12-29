@@ -155,6 +155,7 @@ export function createWater(
       `
       uniform sampler2D detail;
       uniform vec2 cloudOffset;
+      uniform float cloudCover, overcast;
       uniform bool volumetric;
       uniform vec3 sun;
       uniform vec3 sunTint;
@@ -201,7 +202,7 @@ export function createWater(
         }
         if (volumetric && sun.y>.06) {
           vec2 shadow = p+cloudOffset+sun.xz*(2050./sun.y);
-          shade -= .36*smoothstep(.52,.75,textureLod(weather,shadow/${CLOUD_SPAN}.,0.).r)*smoothstep(.06,.24,sun.y);
+          shade -= .36*smoothstep(.52,.75,textureLod(weather,shadow/${CLOUD_SPAN}.,0.).r+cloudCover)*smoothstep(.06,.24,sun.y);
         }
         // Breakers follow the contours of the shallows, rolling towards land.
         if (depth<5. && dist<2600.) {
@@ -232,7 +233,7 @@ export function createWater(
         if (balanced) {
           // Approximate the cloud reflection from the same moving weather map.
           vec2 uv=(p+cloudOffset+reflected.xz*(2050./max(.08,reflected.y)))/${CLOUD_SPAN}.;
-          float bank = smoothstep(.54,.8,textureLod(weather,uv,0.).r)*smoothstep(.08,.36,reflected.y);
+          float bank = smoothstep(.54,.8,textureLod(weather,uv,0.).r+cloudCover)*smoothstep(.08,.36,reflected.y);
           sky=mix(sky,vec3(.78,.81,.86)*skylight,bank*.6*daylight);
         }
         float fresnel=.022+.9*pow(grazing,5.);
@@ -245,7 +246,7 @@ export function createWater(
       #ifdef OCEAN
         glint += pow(spec,2000.)*(2.4+5.*ripple.r);
       #endif
-      diffuseColor.rgb+=sunTint*smoothstep(-.025,.055,sun.y)*shade*
+      diffuseColor.rgb+=sunTint*smoothstep(-.025,.055,sun.y)*shade*(1.-overcast)*
         (glint+pow(spec,55.)*.2+twilight*.39*pow(spec,8.));
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.92,.94)*skylight*shade,foam);
     `,
