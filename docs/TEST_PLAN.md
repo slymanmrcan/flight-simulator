@@ -34,17 +34,29 @@ Sonuçlar `TEST_REPORT.md`'ye yalnızca gerçekten çalıştırıldıktan sonra 
 `tests/terrainWorld.test.ts` ayrıca dört uçağı üç pistten beş havada yardımlı kaldırır ve aynı rotayı 30, 60 ve 144 FPS'te karşılaştırır.
 
 ## B. Tarayıcı testleri (Playwright, Chromium)
-Faz 1 kabul testi için `npm run test:e2e` komutunu çalıştır. Playwright, 5173 portundaki yerel Vite sunucusunu kullanır veya gerektiğinde başlatır. Chromium kurulumu gerekiyorsa `npx playwright install chromium` komutunu kullan. Test, yalnızca geliştirme sürümünde bulunan `window.__ALTITUDE__.sim` üzerinden durumu okur. Gaz, kalkış, iniş ve fren komutları gerçek klavye olaylarıyla verilir. Bu senaryo düz bir uçuşta aynı piste yeniden inişi kapsar. Tam meydan turu ve aşağıdaki ileri faz özellikleri ayrıca sınanacak.
-- Yükleme: konsol hatası yok, 404 asset yok
-- Ana menü butonları
-- Pistte / havada başlama
-- Gaz → hız artışı; kalkış; düz uçuş; sola/sağa dönüş
-- Motor kapat → süzülme; stall gözlemi + toparlanma
-- Arazi çarpışması → kaza durumu; R ile sıfırlama
-- İniş + fren ile duruş
-- Kamera değiştirme, duraklatma, grafik presetleri
-- HUD değerleri = FDM durumu
-- Bellek: 10 dk uçuş sonrası JS heap / GPU kaynak sayısı trendi
+Faz 1 kabul testi için `npm run test:e2e` komutunu çalıştır. Playwright, 5173 portundaki yerel Vite sunucusunu kullanır veya gerektiğinde başlatır. Chromium kurulumu gerekiyorsa `npx playwright install chromium` komutunu kullan. Test, yalnızca geliştirme sürümünde bulunan `window.__ALTITUDE__.sim` üzerinden durumu okur. Gaz, kalkış, iniş ve fren komutları gerçek klavye olaylarıyla verilir.
+
+Dosyalar tek işçiyle çalıştırılmalı (`npm run test:e2e -- --workers=1`). Aynı anda açılan birkaç sahne kare hızını ve süreleri bozar.
+
+| Senaryo | Nerede sınanır |
+|---|---|
+| Yükleme, konsol ve ağ hatası olmaması | `flight.spec.mjs`, `scenarios.spec.mjs` (her testte) |
+| Ana menü, ayarlar, gamepad | `menu.spec.mjs` |
+| Pistte ve havada başlama, uçak değişimi | `flight.spec.mjs` |
+| Aynı piste kısa uçuş ve iniş | `flight.spec.mjs` |
+| Tam meydan turu: kalkış, dört dönüş, son yaklaşma, iniş ve duruş. Tur boyunca hiç uyarı çıkmamalı | `scenarios.spec.mjs` |
+| Sola ve sağa dönüş, bırakınca düzelme | `scenarios.spec.mjs` |
+| Motor durunca süzülme ve yeniden çalıştırma | `scenarios.spec.mjs` |
+| Gerçekçi modda stall ve toparlanma | `scenarios.spec.mjs` |
+| Kaza nedeni, donan uçuş, **R** ve **Ana menü** ile dönüş | `scenarios.spec.mjs` |
+| Göstergeler = uçuş verisi (hız, irtifa, dikey hız, baş, gaz, devir, flap, yakıt) | `scenarios.spec.mjs`, kokpit için `flight.spec.mjs` |
+| Kamera, duraklatma, tasarruf modu | `flight.spec.mjs` |
+| Hava, ses, açılış hataları | `weather.spec.mjs`, `audio.spec.mjs`, `startup.spec.mjs` |
+| Uzun uçuşta bellek | `node scripts/soak.mjs 10` |
+
+Meydan turunu `scripts/circuitPilot.mjs` uçurur. Uçuş verisini okur, yalnız gerçek klavye olayı gönderir. Tur gerçek zamanda yaklaşık 4,5 dakika sürer. Kısa bir kontrol için `npx playwright test -g "Sola ve sağa"` gibi tek test çalıştır.
+
+`soak.mjs` açık bir geliştirme sunucusu ister. Her turda uçağı, rotayı, havayı ve görüntü kalitesini değiştirir, haritayı ve ana menüyü açar. Ardından aynı park konumunda çöp toplamadan sonra JS belleğini, canlı JSBSim kopyalarını, DOM düğümlerini, dinleyicileri ve GPU kaynaklarını sayar. İlk dört tur önbellekleri doldurur. Sonraki turların ikinci yarısı birinciden belirgin büyükse betik hata verir. Komut satırında dakika sayısı verilebilir, karşılaştırma için en az 8 tur gerekir.
 
 ## C. Zorunlu ekran görüntüleri
 1. Pistte kalkış pozisyonu 2. Alçak kıyı uçuşu 3. Dağ vadisi 4. Bulut içinde/üstünde yüksek irtifa 5. Gün batımı 6. Kokpit 7. İniş yaklaşması

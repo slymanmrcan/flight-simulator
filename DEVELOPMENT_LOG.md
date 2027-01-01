@@ -769,3 +769,16 @@ Tip denetimi, ESLint, Prettier, üretim derlemesi, 137 Vitest ve `--workers=1` i
 **Sınırlar** — Viril ayrıca doğrulanmadı. Motorun durduğu tam irtifa uçağa göre ayrı ayrı ölçülmedi.
 
 **Sıradaki** — 5.2 Playwright senaryoları.
+
+## 2027-01-02 — 5.2 Playwright senaryoları
+
+- Altı tarayıcı senaryosu eklendi: tam meydan turu, sola ve sağa dönüş, göstergelerin uçuş verisiyle karşılaştırılması, motor durması ve yeniden çalıştırma, stall ve toparlanma, kaza ekranı ve dönüş yolları.
+- Meydan turunu `scripts/circuitPilot.mjs` uçurur. Uçuş verisini okur, yalnız klavye tuşlarına basar.
+- `scripts/soak.mjs` uzun uçuşta JS belleğini, canlı JSBSim kopyalarını, DOM düğümlerini, dinleyicileri ve GPU kaynaklarını izler, büyüme görürse hata verir.
+- Senaryolar oyunda hata çıkarmadı, `src` değişmedi.
+
+**Doğrulama** — Tip denetimi, ESLint, Prettier, üretim derlemesi, 225 Vitest ve `--workers=1` ile 36 Chromium testi geçti. Çevrimdışı telefon testi geçti. 10 dakikalık, 15 turluk bellek uçuşunda büyüme görülmedi. Ölçümler `docs/TEST_REPORT.md` dosyasında.
+
+**Sınırlar** — Yeni senaryolar yalnız C172 ile uçar. Bellek telefonda ölçülmedi. Tarayıcı testlerinin tamamı artık yaklaşık 9,5 dakika sürüyor, bunun 4,3 dakikası meydan turu.
+
+**Sıradaki** — 5.3 Zorunlu ekran görüntüleri ve görsel inceleme.

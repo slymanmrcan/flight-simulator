@@ -4,9 +4,9 @@
 | | |
 |---|---|
 | **Şu anki faz** | Faz 5 — QA |
-| **Son tamamlanan adım** | **5.1** Fizik test paketi |
-| **Sıradaki adım** | **5.2** Playwright senaryoları |
-| **Bekleyen (kullanıcı)** | 5.2'ye geçiş için onay. Hazır GLB isteğe bağlı. |
+| **Son tamamlanan adım** | **5.2** Playwright senaryoları |
+| **Sıradaki adım** | **5.3** 7 zorunlu ekran görüntüsü + eleştirel görsel inceleme |
+| **Bekleyen (kullanıcı)** | 5.3'e geçiş için onay. Hazır GLB isteğe bağlı. |
 | **Çalıştırma ve yayınlama** | [Statik yayın, Docker Compose ve Vite komutları](README.md) |
 | **Son güncelleme** | 2027-01-02 |
 
@@ -19,8 +19,8 @@ Faz 1 Oynanabilir     ██████████ 10/10
 Faz 2 Dünya           ██████████ 9/9
 Faz 3 Görsel kalite   ██████████ 7/7
 Faz 4 Sürükleyicilik  ██████████ 7/7
-Faz 5 QA              ██░░░░░░░░ 1/6
-TOPLAM                          39/45
+Faz 5 QA              ███░░░░░░░ 2/6
+TOPLAM                          40/45
 ```
 
 ---
@@ -102,7 +102,7 @@ Her adımda aynı rotalarda FPS ve p95 kare süresini önceki sürümle karşıl
 
 ## Faz 5 — QA
 - [x] 5.1 Fizik test paketi (dört uçak, sonuçlar `docs/TEST_REPORT.md`)
-- [ ] 5.2 Playwright senaryoları (bkz. `docs/TEST_PLAN.md`)
+- [x] 5.2 Playwright senaryoları ve 10 dakikalık bellek uçuşu (bkz. `docs/TEST_PLAN.md`)
 - [ ] 5.3 7 zorunlu ekran görüntüsü + eleştirel görsel inceleme
 - [ ] 5.4 Profilleme, adaptif kalite, bellek sızıntısı kontrolü
 - [ ] 5.5 Asset optimizasyonu (Meshopt, KTX2)
