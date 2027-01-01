@@ -4,11 +4,11 @@
 | | |
 |---|---|
 | **Şu anki faz** | Faz 5 — QA |
-| **Son tamamlanan adım** | **4.7** Canlı ana menü, ayarlar, uyarılar ve gamepad |
-| **Sıradaki adım** | **5.1** Fizik test paketini tamamla |
-| **Bekleyen (kullanıcı)** | 5.1'e geçiş için onay. Hazır GLB isteğe bağlı. |
+| **Son tamamlanan adım** | **5.1** Fizik test paketi |
+| **Sıradaki adım** | **5.2** Playwright senaryoları |
+| **Bekleyen (kullanıcı)** | 5.2'ye geçiş için onay. Hazır GLB isteğe bağlı. |
 | **Çalıştırma ve yayınlama** | [Statik yayın, Docker Compose ve Vite komutları](README.md) |
-| **Son güncelleme** | 2027-01-01 |
+| **Son güncelleme** | 2027-01-02 |
 
 **Nasıl devam edilir:** Yeni oturumda "kaldığımız yerden devam" demen yeterli → bu tablo okunur, sıradaki adım yapılır, test edilir, tablo + `DEVELOPMENT_LOG.md` güncellenir, onayın beklenir.
 
@@ -19,8 +19,8 @@ Faz 1 Oynanabilir     ██████████ 10/10
 Faz 2 Dünya           ██████████ 9/9
 Faz 3 Görsel kalite   ██████████ 7/7
 Faz 4 Sürükleyicilik  ██████████ 7/7
-Faz 5 QA              ░░░░░░░░░░ 0/6
-TOPLAM                          38/45
+Faz 5 QA              ██░░░░░░░░ 1/6
+TOPLAM                          39/45
 ```
 
 ---
@@ -101,7 +101,7 @@ Her adımda aynı rotalarda FPS ve p95 kare süresini önceki sürümle karşıl
 - [x] 4.7 Yükleme aşamaları, hata sonrası yeniden deneme, canlı ana menü, saklanan ayarlar, öncelikli uçuş uyarıları ve gamepad
 
 ## Faz 5 — QA
-- [ ] 5.1 Fizik test paketi tamamla
+- [x] 5.1 Fizik test paketi (dört uçak, sonuçlar `docs/TEST_REPORT.md`)
 - [ ] 5.2 Playwright senaryoları (bkz. `docs/TEST_PLAN.md`)
 - [ ] 5.3 7 zorunlu ekran görüntüsü + eleştirel görsel inceleme
 - [ ] 5.4 Profilleme, adaptif kalite, bellek sızıntısı kontrolü

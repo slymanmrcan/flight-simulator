@@ -37,6 +37,10 @@ const OBSTACLE_MAX_AGL_M = 110;
 // Brushing a hedge while taxiing is not a crash.
 const STRIKE_MIN_SPEED_MPS = 12;
 
+// Full rich up to about 1000 m, then leaned in step with the air pressure. There is no
+// mixture lever in the game, and a fixed full-rich setting drowns the engine near 2500 m.
+const FULL_RICH_PRESSURE_RATIO = 0.887;
+
 const BASE_ROLLING_FRICTION = 0.024;
 const BASE_STATIC_FRICTION = 0.8;
 const BASE_DYNAMIC_FRICTION = 0.55;
@@ -233,6 +237,13 @@ export class JsbsimFlightDynamics implements FlightDynamics {
     this.state.crashReason = null;
     this.state.hardLanding = false;
     this.syncStateFromSdk(terrainHeightM, ground.surface, false);
+    if (!onGround) {
+      // The wind only reaches JSBSim's airdata on the next step. Report the requested start.
+      const { tas } = this.state;
+      if (tas > 0) this.state.ias *= airspeed / tas;
+      this.state.tas = airspeed;
+      this.state.aoa = this.state.sideslip = 0;
+    }
   }
 
   step(dt: number, controls: Readonly<ControlInputs>, env: EnvironmentQuery): void {
@@ -255,6 +266,7 @@ export class JsbsimFlightDynamics implements FlightDynamics {
 
     this.copyControls(controls);
     this.writeControlProperties(this.lastControls, false);
+    if (this.engineRunningCmd) this.leanMixture();
     if (controls.engineRunning !== this.engineRunningCmd) {
       this.setEngineState(controls.engineRunning, false);
     }
@@ -425,8 +437,7 @@ export class JsbsimFlightDynamics implements FlightDynamics {
     const sdk = this.sdk;
     if (running) {
       sdk.setPropertyValue('propulsion/magneto_cmd', 3);
-      sdk.setPropertyValue('fcs/mixture-cmd-norm', 1.0);
-      sdk.setPropertyValue('fcs/mixture-pos-norm', 1.0);
+      this.leanMixture();
       sdk.setPropertyValue('propulsion/set-running', -1);
     } else {
       sdk.setPropertyValue('propulsion/magneto_cmd', 0);
@@ -436,6 +447,13 @@ export class JsbsimFlightDynamics implements FlightDynamics {
         sdk.setPropertyValue('propulsion/engine/set-running', 0);
       }
     }
+  }
+
+  private leanMixture(): void {
+    const pressureRatio = this.sdk.getPropertyValue('atmosphere/delta');
+    const mixture = clamp(pressureRatio / FULL_RICH_PRESSURE_RATIO, 0.1, 1);
+    this.sdk.setPropertyValue('fcs/mixture-cmd-norm', mixture);
+    this.sdk.setPropertyValue('fcs/mixture-pos-norm', mixture);
   }
 
   private syncStateFromSdk(

@@ -6,7 +6,7 @@ import { WORLD_RUNWAYS } from '@/airports/WorldRunways';
 import { FlightControls } from '@/controls/FlightControls';
 import { SimulationLoop } from '@/core/SimulationLoop';
 import { gates, Slalom, SLALOM_START, turnHint } from '@/environment/Slalom';
-import { Weather } from '@/environment/Weather';
+import { Weather, WEATHER, type WeatherId } from '@/environment/Weather';
 import { JsbsimFlightDynamics } from '@/physics/jsbsim/JsbsimFlightDynamics';
 import { TerrainEnvironment } from '@/terrain/TerrainEnvironment';
 import { createSettlements, isApron } from '@/terrain/Settlements';
@@ -134,6 +134,90 @@ it.each(Object.keys(fleet) as AircraftId[])(
     }
   },
 );
+
+it.each(Object.keys(fleet) as AircraftId[])(
+  '%s takes off with assistance from every runway in every kind of weather',
+  async (id) => {
+    const model = aircraftModel(id);
+    const weather = new Weather();
+    const env = new TerrainEnvironment(data, createSettlements(data).obstacles, isApron);
+    const fdm = await JsbsimFlightDynamics.create(undefined, { environment: env, model });
+    const sim = new SimulationLoop(fdm, { environment: env });
+    vi.stubGlobal('window', new EventTarget());
+    const controls = new FlightControls();
+    controls.setAircraft(id);
+    const s = sim.getPhysicsState();
+    try {
+      for (const runway of WORLD_RUNWAYS) {
+        for (const preset of Object.keys(WEATHER) as WeatherId[]) {
+          const where = `${runway.id} · ${preset}`;
+          const init = getRunwayThresholdSpawn(runway, model.staticGroundCgHeightM);
+          weather.select(preset, true);
+          env.setWind(weather.wind);
+          sim.reset(init);
+          controls.reset(init);
+          controls.setThrottle(1);
+          const { x, z } = runway.center;
+          const sin = Math.sin(runway.headingRad);
+          const cos = Math.cos(runway.headingRad);
+          let offset = 0;
+          let load = 0;
+          for (let i = 0; i < 45 * 60 && !s.crashed; i++) {
+            controls.setStick(0, s.ias * MPS_TO_KT >= fleet[id].rotateKt ? 1 : 0);
+            sim.update(1 / 60, (dt, state) => {
+              weather.update(sim.stats.simTime, state);
+              env.setWind(weather.wind);
+              return controls.update(dt, state);
+            });
+            load = Math.max(load, Math.abs(s.gLoad));
+            if (s.onGround)
+              offset = Math.max(
+                offset,
+                Math.abs((s.position.x - x) * cos + (s.position.z - z) * sin),
+              );
+          }
+          expect(s.crashReason, where).toBeNull();
+          expect(offset, where).toBeLessThan(runway.widthM / 2);
+          expect(s.altitudeAGL, where).toBeGreaterThan(30);
+          expect(load, where).toBeLessThan(3.5);
+        }
+      }
+    } finally {
+      controls.dispose();
+      vi.unstubAllGlobals();
+      fdm.dispose();
+    }
+  },
+);
+
+it('flies the same route at 30, 60 and 144 frames per second', async () => {
+  const init = { position: { x: -1350, y: 640, z: 1100 }, airspeed: 51, throttle: 0.75 };
+  const fdm = await JsbsimFlightDynamics.create(init, { environment });
+  const sim = new SimulationLoop(fdm, { environment });
+  vi.stubGlobal('window', new EventTarget());
+  const controls = new FlightControls();
+  const fly = (fps: number) => {
+    sim.reset(init);
+    controls.reset(init);
+    for (let i = 0; i < 20 * fps; i++) {
+      controls.setStick(i < 8 * fps ? 0.6 : -0.3, 0.2);
+      sim.update(1 / fps, controls.update);
+    }
+    return { ...sim.getPhysicsState().position };
+  };
+  try {
+    const at60 = fly(60);
+    for (const fps of [30, 144]) {
+      const { x, y, z } = fly(fps);
+      // A frame may end one physics step early, which is less than half a metre of flight.
+      expect(Math.hypot(x - at60.x, y - at60.y, z - at60.z), `${fps} FPS`).toBeLessThan(1);
+    }
+  } finally {
+    controls.dispose();
+    vi.unstubAllGlobals();
+    fdm.dispose();
+  }
+});
 
 it.each(departures)(
   '$id rotates before the end of $runway.id and clears its departure path',

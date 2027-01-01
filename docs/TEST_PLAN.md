@@ -16,6 +16,23 @@ Sonuçlar `TEST_REPORT.md`'ye yalnızca gerçekten çalıştırıldıktan sonra 
 | Fren | 60 kt'dan tam duruş; dengeli |
 | Determinizm | Aynı girdi dizisi → aynı durum |
 
+`tests/flightEnvelope.test.ts` aşağıdakileri dört uçakta ve yardımsız uçuşta sınar. Beklentiler uçağın ağırlığından, kanat alanından ve kuvvet dengesinden hesaplanır.
+
+| Test | Kabul kriteri |
+|---|---|
+| Kuvvet ve enerji dengesi | Tırmanış, seyir, alçalma, dalış ve zoom'da yükseklik + hız enerjisi, itki eksi sürüklemeyle en çok %3 + 1,5 m farklı |
+| Stall hızı | Ağırlık ve kanat alanından hesaplanan hızın %95–110'u, her flap kademesinde daha düşük |
+| 45° yatışlı dönüş | 1,3–1,5 g, dönüş hızı hesaptan en çok %7 farklı, iki yönde |
+| Kararlılık | Burun 3 sn, yalpa 8 sn içinde toparlanır, yavaş salınım sönümlenir |
+| Kalkış | 180–480 m'de yerden kesilme, 10 kt karşı rüzgârda en az %15 kısa, 12 kt yan rüzgârda merkezden en çok 9 m sapma |
+| İniş | 3,5° yaklaşma, sakin havada ve 8 kt yan rüzgârda sert iniş olmadan 650 m içinde duruş |
+| İrtifa | 2400 m'de daha yavaş ama pozitif tırmanış, 3350 m'ye kadar çalışan motor |
+| Yakıt ve motor | Seyirde 4–6 saat, yakıt bitince süzülme, havada yeniden çalıştırma |
+| Dünya | Her yönde ve haritanın dört köşesine yakın aynı uçuş, rüzgârla sürüklenme |
+| Rastgele kumanda | 12 uçuşta geçerli sayılar, nedeni belli kaza |
+
+`tests/terrainWorld.test.ts` ayrıca dört uçağı üç pistten beş havada yardımlı kaldırır ve aynı rotayı 30, 60 ve 144 FPS'te karşılaştırır.
+
 ## B. Tarayıcı testleri (Playwright, Chromium)
 Faz 1 kabul testi için `npm run test:e2e` komutunu çalıştır. Playwright, 5173 portundaki yerel Vite sunucusunu kullanır veya gerektiğinde başlatır. Chromium kurulumu gerekiyorsa `npx playwright install chromium` komutunu kullan. Test, yalnızca geliştirme sürümünde bulunan `window.__ALTITUDE__.sim` üzerinden durumu okur. Gaz, kalkış, iniş ve fren komutları gerçek klavye olaylarıyla verilir. Bu senaryo düz bir uçuşta aynı piste yeniden inişi kapsar. Tam meydan turu ve aşağıdaki ileri faz özellikleri ayrıca sınanacak.
 - Yükleme: konsol hatası yok, 404 asset yok

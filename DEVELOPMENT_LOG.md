@@ -757,3 +757,15 @@ Tip denetimi, ESLint, Prettier, üretim derlemesi, 137 Vitest ve `--workers=1` i
 **Sınırlar** — Gamepad taklit edilen girdiyle sınandı, gerçek bir gamepad ve fiziksel telefon denenmedi. Tarayıcının "standart" olarak tanımadığı gamepad'ler çalışmaz. Gamepad ile harita açıkken panel düğmeleri arasında gezilmez. Telefonda menü paneli uçağın büyük bölümünü örter.
 
 **Sıradaki** — 5.1 Fizik test paketini tamamla.
+
+## 2027-01-02 — 5.1 Fizik test paketi
+
+- Dört uçak için 15'er zarf testi eklendi. Önceki ölçümler yalnız C172'yi kapsıyordu. Beklentiler ağırlık, kanat alanı ve kuvvet dengesinden hesaplanır. Her uçak ayrıca üç pistten beş havada yardımlı kalkar.
+- **Motor yüksekte duruyordu.** Karışım hep tam zengindi, 2000–3000 m arasında dört uçağın motoru da 0 devire iniyordu. Gösterge motoru çalışıyor saydığı için uyarı çıkmıyordu. Karışım artık 1000 m üzerinde hava basıncıyla birlikte azalır. 1000 m altındaki güç değişmedi.
+- Rüzgârda havada başlayınca ilk karede hava hızı ve yan kayma yanlış okunuyordu, düzeltildi.
+
+**Doğrulama** — Tip denetimi, ESLint, Prettier, üretim derlemesi, 225 Vitest ve `--workers=1` ile 30 Chromium testi geçti. Çevrimdışı telefon testi geçti. Zirveler rotasında dört uçağın başlangıç trimi yeni güçle kontrol edildi, değiştirmek gerekmedi. Ölçülen performans ve bilinen sapmalar `docs/TEST_REPORT.md` dosyasında.
+
+**Sınırlar** — Viril ayrıca doğrulanmadı. Motorun durduğu tam irtifa uçağa göre ayrı ayrı ölçülmedi.
+
+**Sıradaki** — 5.2 Playwright senaryoları.
