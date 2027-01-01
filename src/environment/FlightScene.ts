@@ -193,6 +193,7 @@ export function createFlightScene(scene: Scene, maxAnisotropy: number, data: Wor
     terrain: ground.mesh,
     water: water.root,
     settlements: settlements.root,
+    roads: settlements.roads,
     forests: forests.root,
     follow(position: Readonly<Vec3>, camera: PerspectiveCamera, eco: boolean, dt: number) {
       ground.update(camera, eco);

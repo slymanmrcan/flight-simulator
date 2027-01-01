@@ -253,6 +253,12 @@ function airfield(
   return { mesh, sock };
 }
 
+/** Centre line of a paved road, for the map. */
+export interface Road {
+  width: number;
+  line: Site[];
+}
+
 export function createSettlements(data: TerrainData, daylight = { value: 1 }) {
   const root = new Group();
   root.name = 'Settlements';
@@ -289,6 +295,7 @@ export function createSettlements(data: TerrainData, daylight = { value: 1 }) {
     polygonOffsetUnits: -1,
   });
   const roads = createBatch();
+  const roadMap: Road[] = [];
   const level = (x: number, z: number) => sample(data.water, x, z);
 
   /** Drape a road over the ground and carry it across rivers on a bridge. */
@@ -309,6 +316,7 @@ export function createSettlements(data: TerrainData, daylight = { value: 1 }) {
       }
       i = last;
     }
+    roadMap.push({ width, line: line.filter((_, i) => i % 4 === 0 || i === line.length - 1) });
     // Raise the deck over water, then ease it down to both banks at 5%.
     const deck = line.map((p) => (overWater(p) ? level(p[0], p[1]) + 6 : -Infinity));
     const length = (i: number) =>
@@ -664,5 +672,12 @@ export function createSettlements(data: TerrainData, daylight = { value: 1 }) {
   root.add(landmarks.root);
   obstacles.push(...landmarks.obstacles);
   for (const o of obstacles) reserve(o.x, o.z, o.radius + 3);
-  return { root, obstacles, isBuiltUp, updateWindsocks, animate: landmarks.animate };
+  return {
+    root,
+    obstacles,
+    roads: roadMap,
+    isBuiltUp,
+    updateWindsocks,
+    animate: landmarks.animate,
+  };
 }

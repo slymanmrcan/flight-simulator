@@ -16,6 +16,7 @@ import { createJsbsimSdk } from '@/physics/jsbsim/loadJsbsim';
 import type { FlightInitState, FlightState } from '@/physics/FlightDynamics';
 import { JsbsimFlightDynamics } from '@/physics/jsbsim/JsbsimFlightDynamics';
 import { FlightHud, type HudAction, type Panel } from '@/ui/FlightHud';
+import { FlightMap } from '@/ui/FlightMap';
 import { attachTouchControls } from '@/ui/TouchControls';
 import { prepareOffline } from '@/ui/offline';
 import { M_TO_FT, MPS_TO_FPM, MPS_TO_KT, RAD2DEG } from '@/utils/math';
@@ -93,6 +94,7 @@ async function bootstrap() {
     data,
   );
   const airfieldEnv = world.environment;
+  const map = new FlightMap(hud.root, data.chart, world.roads, () => command('map'));
   hud.bindTime(world.time, () => engine.draw());
   let home = 0;
   let active: AircraftId = 'c172';
@@ -171,6 +173,8 @@ async function bootstrap() {
   setPowerSaving(touch);
   void prepareOffline(hud.root.querySelector('#offline')!);
 
+  const activeCourse = () => (slalom?.root.visible ? slalom : undefined);
+
   function syncRendering() {
     const paused = graphicsLost || document.hidden || panel !== null || (touch && portrait.matches);
     audio.setPaused(paused);
@@ -194,6 +198,7 @@ async function bootstrap() {
       active,
       sim.getPhysicsState().crashReason,
     );
+    map.show(panel === 'map', sim.getInterpolatedState(), activeCourse());
     syncRendering();
   }
 
@@ -303,6 +308,9 @@ async function bootstrap() {
       case 'pause':
         setPanel(panel ? null : 'pause');
         break;
+      case 'map':
+        setPanel(panel === 'map' ? null : 'map');
+        break;
       case 'help':
         setPanel(panel === 'help' ? null : 'help');
         break;
@@ -335,6 +343,9 @@ async function bootstrap() {
           break;
         case 'KeyH':
           command('help');
+          break;
+        case 'KeyM':
+          command('map');
           break;
         case 'KeyT':
           command('mode');
@@ -433,8 +444,9 @@ async function bootstrap() {
       controls.pitchTrim,
       sim.stats.simTime,
       controls.maneuverStatus(state),
-      slalom?.root.visible ? slalom : undefined,
+      activeCourse(),
     );
+    map.update(state, ctx.elapsed, activeCourse());
   });
 
   function collectDebugInfo() {

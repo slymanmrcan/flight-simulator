@@ -29,6 +29,12 @@ const compass = ['K', 'KD', 'D', 'GD', 'G', 'GB', 'B', 'KB'];
 const OVERHEAD_M = 700;
 const IN_SIGHT_M = 7000;
 
+/** Distance and compass point of an offset, such as "2,3 km KD". */
+export function distanceAndBearing(dx: number, dz: number): string {
+  const point = compass[(Math.round((Math.atan2(dx, -dz) * RAD2DEG) / 45) + 8) % 8];
+  return `${(Math.hypot(dx, dz) / 1000).toFixed(1).replace('.', ',')} km ${point}`;
+}
+
 /** Names the nearest settlement and where it lies, or an empty string over open country. */
 export function describePlace(x: number, z: number): string {
   let nearest: (typeof places)[number] | undefined;
@@ -42,7 +48,5 @@ export function describePlace(x: number, z: number): string {
   }
   if (!nearest) return '';
   if (distance < OVERHEAD_M) return nearest.name + ' üzerinde';
-  const bearing = Math.atan2(nearest.x - x, z - nearest.z) * RAD2DEG;
-  const point = compass[(Math.round(bearing / 45) + 8) % 8];
-  return `${nearest.name} · ${(distance / 1000).toFixed(1).replace('.', ',')} km ${point}`;
+  return `${nearest.name} · ${distanceAndBearing(nearest.x - x, nearest.z - z)}`;
 }

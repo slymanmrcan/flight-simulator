@@ -4,9 +4,9 @@
 | | |
 |---|---|
 | **Şu anki faz** | Faz 4 — Sürükleyicilik |
-| **Son tamamlanan adım** | **4.5** Kanat ve serbest kamera, yakınlaştırma ve görüş açısı |
-| **Sıradaki adım** | **4.6** Mini harita ve tam harita |
-| **Bekleyen (kullanıcı)** | 4.6'ya geçiş için onay. Hazır GLB isteğe bağlı. |
+| **Son tamamlanan adım** | **4.6** Mini harita ve tam harita |
+| **Sıradaki adım** | **4.7** Canlı ana menü, ek ayarlar, uyarılar ve gamepad |
+| **Bekleyen (kullanıcı)** | 4.7'ye geçiş için onay. Hazır GLB isteğe bağlı. |
 | **Çalıştırma ve yayınlama** | [Statik yayın, Docker Compose ve Vite komutları](README.md) |
 | **Son güncelleme** | 2027-01-01 |
 
@@ -97,7 +97,7 @@ Her adımda aynı rotalarda FPS ve p95 kare süresini önceki sürümle karşıl
 - [x] 4.3 Uçuş sesleri (marş, motor, pervane, rüzgâr, tekerlek, temas, stall, ortam), kokpit akustiği ve ses kontrolleri
 - [x] 4.4 Beş hava seçeneği, görüş, ışık, rüzgâr, türbülans, kokpit titreşimi, yağmur ve hava sesleri
 - [x] 4.5 Diğer kameralar (yakın, kanat, orbit), FOV/zoom
-- [ ] 4.6 Mini harita + tam harita
+- [x] 4.6 Mini harita + tam harita
 - [~] 4.7 Yükleme aşamaları, hata sonrası yeniden deneme ve pistte uçak ile rota seçimi hazır. Canlı ana menü, ek ayarlar, uyarılar ve gamepad bekliyor.
 
 ## Faz 5 — QA

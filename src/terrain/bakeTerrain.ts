@@ -1,7 +1,11 @@
 import type { cloudNoise } from '@/environment/cloudNoise';
 import type { BakedTerrain } from '@/terrain/terrainData';
 
-export type WorldData = BakedTerrain & ReturnType<typeof cloudNoise>;
+export type WorldData = BakedTerrain &
+  ReturnType<typeof cloudNoise> & {
+    /** sRGB map image, one pixel per terrain vertex. */
+    chart: Uint8ClampedArray;
+  };
 
 type TerrainStage = 'biomes' | 'clouds';
 

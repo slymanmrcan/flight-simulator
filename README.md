@@ -79,6 +79,10 @@ Kanat ağaca, binaya veya yamaca değerse uçuş biter. Kaza ekranı nedeni aç�
 
 ## Haritada yolunu bul
 
+Sağ üstteki (telefonda soldaki) mini harita çevrendeki 4 km'yi gösterir. Uçtuğun yön hep yukarıdadır, kenardaki **K** kuzeyi işaret eder. Kıyı slalomunda sıradaki halkalar da görünür.
+
+**M** tuşuna basınca veya mini haritaya dokununca büyük harita açılır ve uçuş duraklar. Sürükleyerek gez, fare tekerleği, **+ / −** düğmeleri ya da iki parmakla yakınlaş. Çift tıklayınca harita uçağa döner. Sol üstte en yakın köy ile pistin uzaklığı ve yönü yazar. **M**, **Esc** veya **Uçuşa dön** ile devam et.
+
 Pusulanın altında en yakın köyün adı, uzaklığı ve yönü yazar. Köyleri bağlayan yolları izleyerek gezebilirsin. Akçalıman limanından kıyı boyunca güneye inip Köprübaşı'nda nehri geçebilir veya Gölbaşı'ndan Mersindere üzerinden Yaylaköy'e çıkan virajlı yolu takip edebilirsin. Yer adları ve harita kurgudur.
 
 ## Hava durumunu değiştir

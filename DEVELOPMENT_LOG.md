@@ -731,3 +731,15 @@ Tip denetimi, ESLint, Prettier, üretim derlemesi, 137 Vitest ve `--workers=1` i
 **Sınırlar** — Serbest kamera zeminin altına inmez ama araya giren tepe, ağaç veya binanın içinden geçebilir. Görüş açısı sayfa yenilenince sıfırlanır. İki parmak hareketi birim testinde sınandı, fiziksel telefonda denenmedi.
 
 **Sıradaki** — 4.6 Mini harita ve tam harita.
+
+## 2027-01-01 — 4.6 Mini harita ve tam harita
+
+- Harita görüntüsü uçulan arazinin kendi verisinden üretiliyor. Yükseklik, su ve zemin ağırlıkları arazi işçisinde 1025×1025 piksele dönüşüyor, eğimler kuzeybatıdan ışık alıyor. Ek görsel indirilmiyor. Yollar, yerleşimi kuran aynı çizgilerden geliyor.
+- Mini harita 4 km yarıçapı uçuş yönü yukarıda gösterir, saniyede en fazla 15 kez ve yalnız uçak hareket edince çizilir. Slalomda kalan halkalar görünür.
+- **M** veya mini harita büyük haritayı açar ve uçuşu duraklatır. Sürükleme, tekerlek, iki parmak ve düğmelerle gezilir. Yer adları üst üste binmez ve panellerin altına yazılmaz. En yakın yerleşim ve pistin uzaklığı ile yönü gösterilir.
+
+**Doğrulama** — Tip denetimi, ESLint, Prettier, üretim derlemesi, 148 Vitest ve `--workers=1` ile 27 Chromium testi geçti. Üretim paketinde çevrimdışı telefon testi geçti. Mini harita açık ve kapalıyken ana iş parçacığı yükü ölçüm oynamasının içinde kaldı: masaüstünde 147–150 ve 133–157 ms/sn, telefon emülasyonunda 100–114 ve 102–105 ms/sn. Masaüstü 60, tasarruf modu 28–30 FPS. Harita görüntüsü yüklemeye yaklaşık 17 ms ekliyor. 667×331 ile 1920×1080 arasındaki yedi ekranda mini harita göstergelerle çakışmadı. Çevrimdışı paket gzip ile yaklaşık 940 kB.
+
+**Sınırlar** — Büyük harita açıkken uçuş durur. Haritada hedef seçme yok. Çok yakınlaştırınca arazi yumuşak görünür, çünkü bir piksel 40 m'dir. İki parmak hareketi fiziksel telefonda denenmedi.
+
+**Sıradaki** — 4.7 Canlı ana menü, ek ayarlar, uyarılar ve gamepad.

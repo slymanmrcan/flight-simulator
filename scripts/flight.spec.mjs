@@ -244,6 +244,48 @@ test('Kanat ve serbest kamera, yakınlaştırma ve görüş açısı', async ({ 
   expect((await lens()).fov).toBe(60);
 });
 
+test('Mini harita uçağı izler, tam harita uçuşu duraklatır ve gezilebilir', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const keys = page.keyboard;
+  await page.goto('/');
+  await page.waitForFunction(() => window.__ALTITUDE__?.sim.stats.simTime > 0.5);
+  const image = (selector) => page.locator(selector).evaluate((canvas) => canvas.toDataURL());
+  const parked = await image('#minimap canvas');
+  await keys.press('p');
+  await page.locator('[data-action=bay]').click();
+  await expect.poll(() => image('#minimap canvas')).not.toBe(parked);
+  const earlier = await image('#minimap canvas');
+  await expect.poll(() => image('#minimap canvas')).not.toBe(earlier);
+
+  await keys.press('m');
+  const map = page.getByRole('dialog', { name: 'Harita' });
+  await expect(map).toBeVisible();
+  await expect(page.locator('.veil')).toBeHidden();
+  await expect(page.locator('#chart-runway')).toContainText('Ana Havalimanı');
+  const frozen = await state(page);
+  await keys.press('f');
+  const opened = await image('#chart canvas');
+  await page.mouse.move(700, 450);
+  await page.mouse.wheel(0, -400);
+  await expect.poll(() => image('#chart canvas')).not.toBe(opened);
+  const zoomed = await image('#chart canvas');
+  await page.mouse.down();
+  await page.mouse.move(500, 300, { steps: 3 });
+  await page.mouse.up();
+  expect(await image('#chart canvas')).not.toBe(zoomed);
+  expect(await state(page)).toEqual(frozen);
+
+  await keys.press('Escape');
+  await expect(map).toBeHidden();
+  await expect.poll(async () => (await state(page)).position.z).not.toBe(frozen.position.z);
+  await page.locator('#minimap').click();
+  await expect(map).toBeVisible();
+  await page.getByRole('button', { name: 'Uçuşa dön' }).click();
+  await expect(map).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
 test('İniş takımı ve pervane motor devrini, teması ve sıkışmayı izler', async ({ page }) => {
   await page.goto('/');
   await page.waitForFunction(() => window.__ALTITUDE__?.sim.stats.simTime > 0.8);

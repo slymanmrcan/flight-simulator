@@ -32,6 +32,7 @@ const shortcuts = [
   ['K', 'Sesi aç / kapat'],
   ['T', 'Uçuş modunu değiştir'],
   [', / .', 'Trim azalt / artır (gerçekçi)'],
+  ['M', 'Haritayı aç / kapat'],
   ['C / ⇧ C', 'Sonraki / önceki kamera'],
   ['Z / X', 'Yakınlaş / uzaklaş'],
   ['Fare', 'Sürükle / tekerlekle yakınlaş / çift tıkla ortala'],
@@ -206,7 +207,7 @@ const template = `
       <div id="mobile-guide" hidden>
         <p>Sol kolu yukarı kaydırıp tam gaz ver. <span id="mobile-speed">55</span> kt’de sağ kolu uçak yükselene kadar aşağı çek, sonra bırak. Düz uçuş için gazı %75’e indir. Hızlı alçalmak için gazı azalt ve sağ kolu yukarı it. Yere yaklaşırken kolu bırak.</p>
         <p>Sağa veya sola sürükleyerek yerde yön ver, havada yatış yap. Hız ve irtifa kazanınca daha dar dönüş için kolu yana yatırıp hafifçe aşağı çek. F+ ve F− ile flapları ayarla. İnişte gazı kes ve Fren’e basılı tut.</p>
-        <p>Manzarayı sürükleyerek etrafa bak, iki parmakla yakınlaş. Kamera simgesiyle takip, kokpit, yakın takip, kanat ve serbest kamera arasında geçiş yap.</p>
+        <p>Manzarayı sürükleyerek etrafa bak, iki parmakla yakınlaş. Kamera simgesiyle takip, kokpit, yakın takip, kanat ve serbest kamera arasında geçiş yap. Küçük haritaya dokununca büyük harita açılır.</p>
       </div>
       <div class="actions">
         <button data-action="resume">${play}Devam et</button>
@@ -223,6 +224,7 @@ export type HudAction =
   | 'mode'
   | 'pause'
   | 'help'
+  | 'map'
   | 'reset'
   | 'resume'
   | 'power'
@@ -243,7 +245,7 @@ const crashReasons: Record<CrashReason, string> = {
   overload: 'Uçak aşırı G yükünden dağıldı. Yüksek hızda kumandayı yumuşak kullan.',
   overspeed: 'Uçak aşırı hızdan dağıldı. “AŞIRI HIZ” uyarısında gazı kes ve burnu yavaşça kaldır.',
 };
-export type Panel = 'pause' | 'help' | 'crash' | null;
+export type Panel = 'pause' | 'help' | 'map' | 'crash' | null;
 
 export class FlightHud {
   readonly root = document.createElement('div');
@@ -418,7 +420,8 @@ export class FlightHud {
     this.text('guide-speed', this.rotateKt);
     this.text('mobile-speed', this.rotateKt);
     const veil = this.root.querySelector<HTMLElement>('.veil')!;
-    veil.hidden = !which;
+    // The full map is a panel of its own.
+    veil.hidden = !which || which === 'map';
     this.root.querySelector<HTMLElement>('.tools')!.inert = !!which;
     this.fields['choose-plane'].inert = !!which;
     this.root.querySelector<HTMLElement>('.course-row')!.inert = !!which;
@@ -429,6 +432,7 @@ export class FlightHud {
       this.fields['panel-title'].textContent = {
         pause: 'Uçuş duraklatıldı',
         help: 'Kontroller',
+        map: 'Harita',
         crash: 'Kaza',
       }[which];
       this.fields.guide.hidden = this.touch || which !== 'help';
@@ -452,7 +456,7 @@ export class FlightHud {
         which === 'crash';
       const dialog = veil.querySelector('section')!;
       dialog.scrollTop = 0;
-      dialog.focus({ preventScroll: true });
+      if (which !== 'map') dialog.focus({ preventScroll: true });
     }
   }
 
