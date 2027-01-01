@@ -1,7 +1,7 @@
 import { chromium } from '@playwright/test';
 
 // Quick render smoke check: node scripts/smoke.mjs [url] [outPng]
-const url = process.argv[2] ?? 'http://localhost:5173/';
+const url = (process.argv[2] ?? 'http://localhost:5173/') + '#pist'; // Skip the main menu.
 const out = process.argv[3] ?? 'screenshots/smoke.png';
 
 const browser = await chromium.launch({

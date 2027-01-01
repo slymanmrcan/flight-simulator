@@ -6,17 +6,21 @@ import { getRunwayThresholdSpawn } from '@/airports/MainAirport';
 import { FlightAudio } from '@/audio/FlightAudio';
 import { ChaseCamera, type CameraView } from '@/camera/ChaseCamera';
 import { FlightControls } from '@/controls/FlightControls';
+import { GamepadInput } from '@/controls/GamepadInput';
 import { Engine } from '@/core/Engine';
 import { SimulationLoop } from '@/core/SimulationLoop';
 import { DebugOverlay } from '@/debug/DebugOverlay';
 import { createFlightScene } from '@/environment/FlightScene';
 import { SLALOM_START, Slalom } from '@/environment/Slalom';
 import { bakeTerrain } from '@/terrain/bakeTerrain';
+import { groundProximity } from '@/terrain/groundProximity';
 import { createJsbsimSdk } from '@/physics/jsbsim/loadJsbsim';
 import type { FlightInitState, FlightState } from '@/physics/FlightDynamics';
 import { JsbsimFlightDynamics } from '@/physics/jsbsim/JsbsimFlightDynamics';
-import { FlightHud, type HudAction, type Panel } from '@/ui/FlightHud';
+import { FlightHud, type HudAction, type Panel, type SwitchId } from '@/ui/FlightHud';
 import { FlightMap } from '@/ui/FlightMap';
+import { focusPrimary, moveFocus } from '@/ui/menuFocus';
+import { loadPreferences, savePreferences } from '@/ui/preferences';
 import { attachTouchControls } from '@/ui/TouchControls';
 import { prepareOffline } from '@/ui/offline';
 import { M_TO_FT, MPS_TO_FPM, MPS_TO_KT, RAD2DEG } from '@/utils/math';
@@ -27,6 +31,19 @@ function runwaySpawn(index: number, id: AircraftId): FlightInitState {
     airspeed: 0,
     throttle: 0,
     engineRunning: true,
+    onGround: true,
+  };
+}
+
+/** A free stand between the terminal and the taxiway, seen behind the main menu. */
+function apronSpawn(id: AircraftId): FlightInitState {
+  const { center } = WORLD_RUNWAYS[0];
+  return {
+    position: { x: 73, y: center.y + aircraftModel(id).staticGroundCgHeightM, z: -146 },
+    heading: 1.5 * Math.PI,
+    airspeed: 0,
+    throttle: 0,
+    engineRunning: false,
     onGround: true,
   };
 }
@@ -77,16 +94,23 @@ async function bootstrap() {
     createJsbsimSdk(),
   ]);
   loading(4, 'Pist ve uçak hazırlanıyor…');
+  const preferences = loadPreferences();
   let ready = false;
   let graphicsLost = false;
   const touch = matchMedia('(pointer: coarse)').matches;
   const portrait = matchMedia('(orientation: portrait)');
   const hud = new FlightHud(command, touch);
   const audio = new FlightAudio();
+  function applyVolume() {
+    hud.setVolume(audio.level);
+    preferences.volume = audio.level;
+    savePreferences(preferences);
+  }
+  audio.setVolume(preferences.volume);
   hud.setVolume(audio.level);
   hud.bindVolume((percent) => {
     audio.setVolume(percent);
-    hud.setVolume(audio.level);
+    applyVolume();
   });
   const world = createFlightScene(
     engine.scene,
@@ -97,21 +121,25 @@ async function bootstrap() {
   const map = new FlightMap(hud.root, data.chart, world.roads, () => command('map'));
   hud.bindTime(world.time, () => engine.draw());
   let home = 0;
-  let active: AircraftId = 'c172';
+  let active: AircraftId = preferences.aircraft;
   let aircraft = createAircraftVisual(active, world.time.uniforms, world.landing.enabled);
   engine.scene.add(aircraft.root, aircraft.contact);
   const fdm = new JsbsimFlightDynamics(
     sdk,
-    { environment: airfieldEnv },
+    { environment: airfieldEnv, model: aircraftModel(active) },
     runwaySpawn(home, active),
   );
   const sim = new SimulationLoop(fdm, { environment: airfieldEnv });
   const chase = new ChaseCamera(engine.camera, engine.renderer.domElement, airfieldEnv);
   const controls = new FlightControls();
+  controls.setAircraft(active);
   let slalom: Slalom | undefined;
   const debug = new DebugOverlay(engine.renderer);
   let panel: Panel = null;
-  let powerSaving = touch;
+  /** The panel that settings, help and the map return to. Null returns to the flight. */
+  let parent: Panel = null;
+  const inMenu = () => panel === 'menu' || parent === 'menu';
+  let powerSaving = preferences.powerSaving ?? touch;
   const { weather } = world;
   function sampleControls(dt: number, state: Readonly<FlightState>) {
     weather.update(sim.stats.simTime, state);
@@ -137,7 +165,7 @@ async function bootstrap() {
   }
   mountCamera();
   function showView() {
-    aircraft.setCockpit(chase.cockpit);
+    aircraft.setCockpit(chase.cockpit && !inMenu());
     hud.setView(chase.view, !panel);
   }
   function cycleCamera(step = 1) {
@@ -146,6 +174,8 @@ async function bootstrap() {
   }
   /** Redraw the paused flight after a camera setting changes in the menu. */
   function previewCamera() {
+    // The main menu keeps drawing its own view of the apron.
+    if (inMenu()) return;
     const state = sim.getInterpolatedState();
     chase.update(state, 0);
     world.follow(state.position, engine.camera, powerSaving, 0);
@@ -160,9 +190,25 @@ async function bootstrap() {
     },
     (degrees) => {
       chase.setFov(degrees);
+      preferences.fov = degrees;
+      savePreferences(preferences);
       previewCamera();
     },
   );
+  chase.setFov(preferences.fov);
+  hud.setFov(preferences.fov);
+  function applySwitches() {
+    for (const id of ['assisted', 'minimap', 'hints', 'invertPad'] as const)
+      hud.setSwitch(id, preferences[id]);
+  }
+  function setSwitch(id: SwitchId, on: boolean) {
+    if (id === 'assisted' && on !== (controls.mode === 'ASSISTED')) controls.toggleMode();
+    preferences[id] = on;
+    savePreferences(preferences);
+    applySwitches();
+  }
+  hud.bindSwitches(setSwitch);
+  setSwitch('assisted', preferences.assisted);
   const releaseTouch = touch ? attachTouchControls(hud.root, controls, () => cycleCamera()) : null;
   function setPowerSaving(enabled: boolean) {
     powerSaving = enabled;
@@ -170,20 +216,22 @@ async function bootstrap() {
     engine.setPowerSaving(enabled);
     hud.setPowerSaving(enabled);
   }
-  setPowerSaving(touch);
+  setPowerSaving(powerSaving);
   void prepareOffline(hud.root.querySelector('#offline')!);
 
   const activeCourse = () => (slalom?.root.visible ? slalom : undefined);
 
   function syncRendering() {
-    const paused = graphicsLost || document.hidden || panel !== null || (touch && portrait.matches);
-    audio.setPaused(paused);
-    if (paused) engine.stop();
+    const hidden = graphicsLost || document.hidden || (touch && portrait.matches);
+    audio.setPaused(hidden || panel !== null);
+    // The apron behind the main menu stays alive. Every other panel freezes the picture.
+    if (hidden || (panel !== null && (panel === 'map' || !inMenu()))) engine.stop();
     else engine.start();
   }
 
   function setPanel(next: Panel) {
     panel = next;
+    hud.root.classList.toggle('menu', inMenu());
     controls.releaseKeys();
     chase.zoomInput = 0;
     releaseTouch?.();
@@ -197,13 +245,90 @@ async function bootstrap() {
       debug.recentFps,
       active,
       sim.getPhysicsState().crashReason,
+      parent !== null,
     );
     map.show(panel === 'map', sim.getInterpolatedState(), activeCourse());
     syncRendering();
   }
 
+  /** Open a panel over the flight, the pause screen or the main menu. */
+  function openPanel(next: Panel) {
+    if (panel === 'pause' || panel === 'menu') parent = panel;
+    else if (!panel) parent = null;
+    setPanel(next);
+  }
+
+  function closePanel() {
+    if (panel === 'menu') return;
+    const next = parent;
+    parent = null;
+    setPanel(next);
+  }
+
+  let terrainWarning = false;
+  let nextTerrainCheck = 0;
+
+  // Only the latest request may replace the aircraft. An older one arriving late is dropped.
+  let request = 0;
+
+  /** Build the model and its flight dynamics, then swap both in one step. */
+  async function replaceAircraft(id: AircraftId, spawn: FlightInitState): Promise<boolean> {
+    const current = ++request;
+    let next: JsbsimFlightDynamics | undefined;
+    try {
+      next = await JsbsimFlightDynamics.create(spawn, {
+        environment: airfieldEnv,
+        model: aircraftModel(id),
+      });
+      if (current !== request) return false;
+      const visual = createAircraftVisual(id, world.time.uniforms, world.landing.enabled);
+      visual.setCockpit(chase.cockpit && !inMenu());
+      sim.setFdm(next, spawn);
+      next = undefined;
+      engine.scene.remove(aircraft.root, aircraft.contact);
+      aircraft.dispose();
+      aircraft = visual;
+      engine.scene.add(aircraft.root, aircraft.contact);
+      active = id;
+      controls.setAircraft(id);
+      mountCamera();
+      preferences.aircraft = id;
+      savePreferences(preferences);
+      return true;
+    } catch (error) {
+      console.error(error);
+      if (current === request) hud.showAircraftError();
+      return false;
+    } finally {
+      next?.dispose();
+    }
+  }
+
+  hud.onSelect = (id) => {
+    if (panel !== 'menu') return;
+    if (id === active) request++;
+    else void replaceAircraft(id, apronSpawn(id));
+  };
+
+  function enterMenu() {
+    request++;
+    if (slalom) slalom.root.visible = false;
+    home = 0;
+    const spawn = apronSpawn(active);
+    world.setWeather(weather.preset, true);
+    sim.reset(spawn);
+    controls.reset(spawn);
+    audio.reset();
+    aircraft.reset();
+    chase.reset();
+    hud.reset();
+    parent = null;
+    setPanel('menu');
+    aircraft.setCockpit(false);
+  }
+
   async function startAt(runway: number, tour?: keyof typeof tours) {
-    const id = panel === 'pause' ? hud.selectedAircraft : active;
+    const id = panel === 'pause' || panel === 'menu' ? hud.selectedAircraft : active;
     const acroStart = id === 'simsek' && tour !== 'slalom';
     const spawn = tour
       ? {
@@ -221,34 +346,15 @@ async function bootstrap() {
     if (active !== id) {
       // Keep the paused flight intact until the replacement is ready.
       ready = false;
-      let next: JsbsimFlightDynamics | undefined;
-      try {
-        next = await JsbsimFlightDynamics.create(spawn, {
-          environment: airfieldEnv,
-          model: aircraftModel(id),
-        });
-        const visual = createAircraftVisual(id, world.time.uniforms, world.landing.enabled);
-        visual.setCockpit(chase.cockpit);
-        sim.setFdm(next, spawn);
-        next = undefined;
-        engine.scene.remove(aircraft.root, aircraft.contact);
-        aircraft.dispose();
-        aircraft = visual;
-        engine.scene.add(aircraft.root, aircraft.contact);
-        active = id;
-        controls.setAircraft(id);
-        mountCamera();
-      } catch (error) {
-        next?.dispose();
-        console.error(error);
-        hud.showAircraftError();
-        return;
-      } finally {
-        ready = true;
-      }
+      const replaced = await replaceAircraft(id, spawn);
+      ready = true;
+      if (!replaced) return;
     } else {
+      request++;
       sim.reset(spawn);
     }
+    terrainWarning = false;
+    nextTerrainCheck = 0;
     home = runway;
     if (tour === 'slalom') {
       if (!slalom) {
@@ -263,16 +369,19 @@ async function bootstrap() {
     aircraft.reset();
     chase.reset();
     hud.reset();
+    parent = null;
     setPanel(graphicsLost ? 'pause' : null);
+    aircraft.setCockpit(chase.cockpit);
   }
 
   function command(action: HudAction) {
-    if (!ready || graphicsLost || (panel === 'crash' && action !== 'reset')) return;
+    if (!ready || graphicsLost) return;
+    if (panel === 'crash' && action !== 'reset' && action !== 'menu') return;
     switch (action) {
       case 'sound':
         audio.toggle();
         audio.unlock();
-        hud.setVolume(audio.level);
+        applyVolume();
         break;
       case 'engine':
         controls.toggleEngine();
@@ -287,6 +396,8 @@ async function bootstrap() {
       }
       case 'power':
         setPowerSaving(!powerSaving);
+        preferences.powerSaving = powerSaving;
+        savePreferences(preferences);
         break;
       case 'main':
       case 'island':
@@ -299,23 +410,30 @@ async function bootstrap() {
       case 'ridge':
         void startAt(home, action);
         break;
+      case 'start':
+        void startAt(0);
+        break;
+      case 'menu':
+        enterMenu();
+        break;
       case 'reset':
-        void startAt(home);
+        if (!inMenu()) void startAt(home);
         break;
       case 'mode':
-        if (!panel) controls.toggleMode();
+        if (!panel) setSwitch('assisted', controls.mode !== 'ASSISTED');
         break;
       case 'pause':
-        setPanel(panel ? null : 'pause');
+        if (panel) closePanel();
+        else openPanel('pause');
         break;
       case 'map':
-        setPanel(panel === 'map' ? null : 'map');
-        break;
       case 'help':
-        setPanel(panel === 'help' ? null : 'help');
+      case 'settings':
+        if (panel === action) closePanel();
+        else openPanel(action);
         break;
       case 'resume':
-        setPanel(null);
+        closePanel();
         break;
     }
   }
@@ -326,6 +444,7 @@ async function bootstrap() {
     (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (panel || !ready || graphicsLost) e.stopImmediatePropagation();
+      if (!e.repeat) hud.setDevice(touch ? 'touch' : 'keys');
       if (e.repeat || !ready || graphicsLost) return;
       // Keep native menu typeahead (e.g. R for Rüzgârlı dağ) out of the flight shortcuts.
       if (panel && e.target instanceof HTMLSelectElement && e.code !== 'Escape') return;
@@ -402,6 +521,7 @@ async function bootstrap() {
     graphicsLost = false;
     hud.root.inert = false;
     startup.hidden = true;
+    syncRendering();
   });
   if (touch) {
     portrait.addEventListener('change', () => {
@@ -410,6 +530,43 @@ async function bootstrap() {
     });
   }
 
+  const pad = new GamepadInput({
+    controls,
+    mode: () => {
+      if (!ready || graphicsLost || document.hidden || (touch && portrait.matches)) return 'off';
+      return panel === 'map' ? 'map' : panel ? 'menu' : 'flight';
+    },
+    inverted: () => preferences.invertPad,
+    look: (right, down) => chase.look(right * 2.2, down * 1.6),
+    command: (name) => {
+      audio.unlock();
+      if (name === 'camera') cycleCamera();
+      else if (name === 'centre') chase.recentre();
+      else if (name === 'engine') controls.toggleEngine();
+      else if (name === 'back') command('resume');
+      else command(name);
+    },
+    moveFocus: (direction) => {
+      const dialog = hud.root.querySelector<HTMLElement>('.veil section')!;
+      hud.setDevice('pad');
+      moveFocus(dialog, direction);
+    },
+    activate: () => {
+      audio.unlock();
+      const { activeElement } = document;
+      const dialog = hud.root.querySelector<HTMLElement>('.veil section')!;
+      if (!dialog.contains(activeElement) || activeElement === dialog) focusPrimary(dialog);
+      else if (activeElement instanceof HTMLButtonElement) activeElement.click();
+    },
+    moveMap: (right, down, zoom) => map.steer(right, down, zoom * 1.6),
+    connected: (present) => {
+      hud.setDevice(present ? 'pad' : touch ? 'touch' : 'keys');
+      // Do not let the aircraft fly on alone when the batteries die.
+      if (!present && !panel) command('pause');
+    },
+  });
+  pad.listen();
+
   engine.onUpdate((ctx) => {
     const state = sim.update(ctx.dt, sampleControls);
     engine.parked =
@@ -417,15 +574,21 @@ async function bootstrap() {
       state.throttle < 0.01 &&
       Math.hypot(state.velocity.x, state.velocity.z) < 0.5;
     if (state.crashed && panel !== 'crash') setPanel('crash');
+    const menu = inMenu();
     const dt = sim.isPaused() ? 0 : ctx.dt;
     audio.update(state, chase.cockpit, weather);
     hud.setWind(weather.wind);
-    updateRain(state, dt);
+    updateRain(state, menu ? ctx.dt : dt);
     aircraft.root.position.copy(state.position);
     const q = state.orientation;
     aircraft.root.quaternion.set(q.x, q.y, q.z, q.w);
     aircraft.update(state, dt, airfieldEnv);
     world.landing.update(aircraft.root, state.altitudeAGL);
+    if (menu) {
+      chase.showcase(state, ctx.elapsed);
+      world.follow(state.position, engine.camera, powerSaving, ctx.dt);
+      return;
+    }
     const assisted = controls.mode === 'ASSISTED';
     chase.update(
       state,
@@ -438,6 +601,13 @@ async function bootstrap() {
       slalom.update(state.position, sim.stats.simTime);
       if (!slalom.target) controls.allowManeuvers = true;
     }
+    if (ctx.elapsed >= nextTerrainCheck) {
+      nextTerrainCheck = ctx.elapsed + 0.2;
+      const closing = groundProximity(state, airfieldEnv);
+      // Hold the warning for a moment so that it never flickers.
+      if (closing && !terrainWarning) nextTerrainCheck = ctx.elapsed + 1;
+      terrainWarning = closing;
+    }
     hud.update(
       state,
       assisted,
@@ -445,6 +615,7 @@ async function bootstrap() {
       sim.stats.simTime,
       controls.maneuverStatus(state),
       activeCourse(),
+      terrainWarning,
     );
     map.update(state, ctx.elapsed, activeCourse());
   });
@@ -502,6 +673,8 @@ async function bootstrap() {
   engine.onPostRender((ctx) => debug.update(ctx, collectDebugInfo));
 
   ready = true;
+  // A bookmark ending in #pist skips the menu and opens on the runway.
+  if (location.hash !== '#pist') enterMenu();
   progress.value = progress.max;
   if (engine.renderer.getContext().isContextLost()) pauseForGraphics();
   syncRendering();

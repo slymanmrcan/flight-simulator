@@ -34,6 +34,8 @@ self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET' || request.headers.has('range')) return;
   const url = new URL(request.url);
+  // A bookmark such as #pist opens the same cached page.
+  url.hash = '';
   if (request.mode === 'navigate') url.search = '';
   if (url.href === root) url.pathname += 'index.html';
   if (!urls.has(url.href)) return;

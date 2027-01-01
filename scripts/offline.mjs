@@ -17,7 +17,7 @@ try {
     if (m.type() === 'error') errors.push(m.text());
   });
   const first = await context.newPage();
-  await first.goto(url);
+  await first.goto(url + '#pist');
   await expect(first.locator('#rotate')).toBeVisible();
   await first.screenshot({ path: 'screenshots/phone-portrait.png', scale: 'css' });
   await first.setViewportSize({ width: 844, height: 390 });
@@ -42,7 +42,7 @@ try {
   await page.setViewportSize({ width: 844, height: 390 });
   const offline = [];
   page.on('response', (r) => offline.push([r.url(), r.fromServiceWorker()]));
-  await page.goto(url);
+  await page.goto(url + '#pist');
   await expect(page.locator('#rpm')).toHaveText(/^[6-8]\d{2}$/);
   await expect(page.locator('#stick')).toBeVisible();
   await page.waitForTimeout(1250);

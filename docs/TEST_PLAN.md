@@ -73,6 +73,9 @@ Bu Mac'te Low/Medium/High/Ultra için ortalama FPS ve frame time (F3 paneli + Pl
 
 - 4.6 için **P → Kıyı turu** ile başla. Dönüşte mini harita uçağın çevresinde dönmeli, **K** kuzeyi göstermeli. **M** ile büyük haritayı aç, sürükle ve yakınlaştır. Uçuş kaldığı yerde beklemeli ve **Esc** ile sürmeli. Telefonda mini harita gaz kolu ile göstergelerin arasında kalmalı, dokununca açılmalı.
 
+- 4.7 için oyunu aç. Apronda park etmiş uçak yavaşça dönen kamerayla görünmeli, uçak seçince değişmeli. **Pistten başla**, **P → Ana menü** ve **Esc** ile ekranlar arasında gez. **Ayarlar** içindeki seçimleri değiştirip sayfayı yenile, korunmalılar. **Kıyı turu**nda **↑** ile dal. Yere birkaç saniye kala **DÜŞÜK İRTİFA** kırmızı görünmeli, piste normal yaklaşmada görünmemeli.
+- Gerçek bir gamepad ile menüde gez, kalk, kamerayı çevir ve haritayı aç. Uçuşta gamepad'i çıkar, oyun duraklamalı. `npm run test:e2e -- scripts/menu.spec.mjs` aynı akışı taklit edilen bir gamepad ile sınar. Diğer tarayıcı testleri menüyü atlamak için `#pist` adresini kullanır.
+
 - 4.2 için **P → Toros ST → Ana meydan** ile başla. Dış kameradan **I** ile motoru durdurup yeniden çalıştır. Pervane durduğunda disk kaybolmalı. Takside **A / D** burun tekerleğini çevirmeli, **B** ile fren yaparken tekerlekler yavaşlamalı. **C** ile kokpite geç. **P** ile saati 22.30'a al. Menüdeki far düğmesi ve uçuşta **L** aynı farları ve **LAND** anahtarını değiştirmeli. Seyir ışıkları çalışmayı sürdürmeli.
 - `npm test` tekerleklerin dönüş yönünü, virajdaki hız farkını, kalkıştan sonraki yavaşlamayı, frenleri ve kokpit titreşimini denetler. `npm run test:e2e` motor duruşunu, tekerlek ve amortisör hareketini, rota değişimini ve farların pistteki parlaklığa etkisini sınar. `node scripts/terrain-bench.mjs --gpu --cockpit --lights` aynı gece yaklaşmasını farlar açık ve kapalı ölçer. Dokunmatik emülasyon için `--mobile` ekle.
 

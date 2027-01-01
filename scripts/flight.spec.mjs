@@ -14,7 +14,7 @@ test('C172 — pistten kalkış, tırmanış, iniş, fren ve yeniden başlatma',
     if (r.status() >= 400) errors.push([r.status(), r.url()]);
   });
   page.on('requestfailed', (r) => errors.push([r.failure()?.errorText, r.url()]));
-  await page.goto('/');
+  await page.goto('/#pist');
   await page.waitForFunction(() => window.__ALTITUDE__?.sim.activeFdm.name === 'jsbsim-wasm');
   const keys = page.keyboard;
   await expect(page.locator('#rpm')).toHaveText(/^[6-8]\d{2}$/);
@@ -87,7 +87,7 @@ test('C172 — pistten kalkış, tırmanış, iniş, fren ve yeniden başlatma',
 
 test('Kamera, flap, duraklatma ve tam gazdan sıfırlama', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 680 });
-  await page.goto('/');
+  await page.goto('/#pist');
   await page.waitForFunction(() => window.__ALTITUDE__?.sim.activeFdm.name === 'jsbsim-wasm');
   const keys = page.keyboard;
   const canvas = page.locator('#app canvas');
@@ -125,7 +125,7 @@ test('Kamera, flap, duraklatma ve tam gazdan sıfırlama', async ({ page }) => {
 
 test('Kokpit — gerçek uçuş verisi, kumandalar ve kamera geçişleri', async ({ page }) => {
   const keys = page.keyboard;
-  await page.goto('/');
+  await page.goto('/#pist');
   await page.waitForFunction(() => window.__ALTITUDE__?.sim.stats.simTime > 0.5);
   const mounted = () =>
     page.evaluate(
@@ -208,7 +208,7 @@ test('Kokpit — gerçek uçuş verisi, kumandalar ve kamera geçişleri', async
 
 test('Kanat ve serbest kamera, yakınlaştırma ve görüş açısı', async ({ page }) => {
   const keys = page.keyboard;
-  await page.goto('/');
+  await page.goto('/#pist');
   await page.waitForFunction(() => window.__ALTITUDE__?.sim.stats.simTime > 0.5);
   const lens = () =>
     page.evaluate(() => {
@@ -231,6 +231,7 @@ test('Kanat ve serbest kamera, yakınlaştırma ve görüş açısı', async ({ 
   await expect.poll(async () => (await lens()).distance).toBeLessThan(6);
   // The menu redraws the paused flight for both settings.
   await keys.press('p');
+  await page.getByRole('button', { name: 'Ayarlar' }).click();
   await expect(page.locator('#camera-view')).toHaveValue('wing');
   await page.locator('#camera-view').selectOption('chase');
   const narrow = await lens();
@@ -238,6 +239,7 @@ test('Kanat ve serbest kamera, yakınlaştırma ve görüş açısı', async ({ 
   await page.locator('#fov').fill('60');
   await expect(page.locator('#fov-value')).toHaveText('60°');
   expect((await lens()).fov).toBe(60);
+  await page.getByRole('button', { name: 'Geri' }).click();
   await keys.press('p');
   await keys.press('r');
   await page.waitForFunction(() => window.__ALTITUDE__.sim.stats.simTime > 0.3);
@@ -248,7 +250,7 @@ test('Mini harita uçağı izler, tam harita uçuşu duraklatır ve gezilebilir'
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   const keys = page.keyboard;
-  await page.goto('/');
+  await page.goto('/#pist');
   await page.waitForFunction(() => window.__ALTITUDE__?.sim.stats.simTime > 0.5);
   const image = (selector) => page.locator(selector).evaluate((canvas) => canvas.toDataURL());
   const parked = await image('#minimap canvas');
@@ -287,7 +289,7 @@ test('Mini harita uçağı izler, tam harita uçuşu duraklatır ve gezilebilir'
 });
 
 test('İniş takımı ve pervane motor devrini, teması ve sıkışmayı izler', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#pist');
   await page.waitForFunction(() => window.__ALTITUDE__?.sim.stats.simTime > 0.8);
   const read = () =>
     page.evaluate(() => {
@@ -351,7 +353,7 @@ test('İniş takımı ve pervane motor devrini, teması ve sıkışmayı izler',
 });
 
 test('İniş farları gece pisti aydınlatır ve duraklatmada da açılıp kapanır', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#pist');
   await page.waitForFunction(() => window.__ALTITUDE__?.sim.stats.simTime > 0.6);
   const keys = page.keyboard;
   await keys.press('c');
@@ -416,7 +418,7 @@ test('İniş farları gece pisti aydınlatır ve duraklatmada da açılıp kapan
 test.describe('Çizim yükü', () => {
   test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   test('Uzak ağaçlar boyları değişmeden kademeli görünür', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/#pist');
     await page.waitForFunction(() => window.__ALTITUDE__?.sim.stats.simTime > 0.5);
     await page.keyboard.press('p');
     const samples = await page.evaluate(() => {
@@ -462,7 +464,7 @@ test.describe('Çizim yükü', () => {
   test('Alçakta dalgalar yüzeyi değiştirir, sabit güneşte ilerler ve duraklatmada durur', async ({
     page,
   }) => {
-    await page.goto('/');
+    await page.goto('/#pist');
     await page.waitForFunction(() => window.__ALTITUDE__?.sim.stats.simTime > 0.5);
     await page.keyboard.press('p');
     await page.locator('#sun-speed').selectOption('0');
@@ -512,7 +514,7 @@ test.describe('Çizim yükü', () => {
   test('Bulutlar katmanın altından ve üstünden görünür, duraklatmada sabit kalır', async ({
     page,
   }) => {
-    await page.goto('/');
+    await page.goto('/#pist');
     await page.waitForFunction(() => window.__ALTITUDE__?.sim.stats.simTime > 0.5);
     await page.keyboard.press('p');
     test.skip(
@@ -568,7 +570,7 @@ test.describe('Çizim yükü', () => {
   });
 
   test('HDR ve bloom tamponları boyut değişimini ve tasarruf modunu izler', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/#pist');
     await page.waitForFunction(() => window.__ALTITUDE__?.sim.stats.simTime > 0.5);
     const output = () =>
       page.evaluate(() => {
@@ -630,7 +632,7 @@ test.describe('Çizim yükü', () => {
         return query.call(this, target, format, parameter);
       };
     });
-    await page.goto('/');
+    await page.goto('/#pist');
     await page.waitForFunction(() => window.__ALTITUDE__?.sim.stats.simTime > 0.5);
     await page.keyboard.press('p');
     test.skip(!(await page.evaluate(() => window.__ALTITUDE__.engine.hdrActive)), 'HDR gerektirir');
@@ -684,7 +686,7 @@ test.describe('Çizim yükü', () => {
         return name === 'EXT_color_buffer_float' ? null : getExtension.call(this, name);
       };
     });
-    await page.goto('/');
+    await page.goto('/#pist');
     await page.waitForFunction(() => window.__ALTITUDE__?.sim.stats.simTime > 0.5);
     await page.keyboard.press('F3');
     const overlay = page.locator('.debug-overlay');
@@ -702,7 +704,7 @@ test.describe('Çizim yükü', () => {
   });
 
   test('Duraklatmada çizim durur, tasarruf modunda fizik aynı hızda sürer', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/#pist');
     await page.waitForFunction(() => window.__ALTITUDE__?.sim.activeFdm.name === 'jsbsim-wasm');
     const pixels = () => page.locator('#app canvas').evaluate((c) => c.width * c.height);
     const counts = () =>
@@ -743,7 +745,7 @@ test('Üç meydan, havada başlama ve son seçilen piste dönüş', async ({ pag
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text());
   });
-  await page.goto('/');
+  await page.goto('/#pist');
   await page.waitForFunction(() => window.__ALTITUDE__?.sim.activeFdm.name === 'jsbsim-wasm');
   for (const [id, altitude] of [
     ['island', 26],
@@ -781,7 +783,7 @@ test('Üç meydan, havada başlama ve son seçilen piste dönüş', async ({ pag
 });
 
 test('C172 — Gerçekçi modda Kıyı turu dengeli başlar ve trim pilota kalır', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#pist');
   await page.waitForFunction(() => window.__ALTITUDE__?.sim.activeFdm.name === 'jsbsim-wasm');
   await page.keyboard.press('t');
   await page.keyboard.press('p');
@@ -802,7 +804,7 @@ test('C172 — Gerçekçi modda Kıyı turu dengeli başlar ve trim pilota kalı
 test('Kıyı slalomu — hızlı başlangıç, ilk halka, uçak değişimi ve serbest uçuş', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/#pist');
   await page.locator('#quick-slalom').click();
   await expect(page.locator('#gate-number')).toHaveText('Halka 1/8');
   await expect(page.locator('#gate-progress .hit')).toHaveCount(1, { timeout: 15000 });
@@ -823,7 +825,7 @@ test('Kıyı slalomu — hızlı başlangıç, ilk halka, uçak değişimi ve se
 });
 
 test('Gün döngüsü — duraklatılmış uçuşta saat seçimi ve bağımsız zaman hızı', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#pist');
   await page.waitForFunction(() => window.__ALTITUDE__?.sim.stats.simTime > 0.5);
   const readTime = () => page.evaluate(() => window.__ALTITUDE__.world.time.minutes);
   await page.keyboard.press('p');
@@ -849,7 +851,7 @@ test('Uçak seçimi, devam, pist dönüşü ve tekrarlı model değişimi', asyn
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text());
   });
-  await page.goto('/');
+  await page.goto('/#pist');
   await page.waitForFunction(() => window.__ALTITUDE__?.sim.stats.simTime > 0.5);
   const dialog = page.getByRole('dialog');
   const pick = (id) => page.locator('[data-aircraft=' + id + ']');
@@ -917,7 +919,7 @@ test('Uçak seçimi, devam, pist dönüşü ve tekrarlı model değişimi', asyn
 test('Şimşek X — okları basılı tutarak takla ve iki yönlü tono, bırakınca toparlama', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/#pist');
   await page.waitForFunction(() => window.__ALTITUDE__?.sim.stats.simTime > 0.5);
   const cue = page.locator('#cue');
   const keys = page.keyboard;

@@ -8,7 +8,7 @@ test('Hava seçimi rüzgârı, yağmuru ve ışığı değiştirir, duraklatma y
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text());
   });
-  await page.goto('/');
+  await page.goto('/#pist');
   await page.waitForFunction(() => window.__ALTITUDE__?.sim.stats.simTime > 0.4);
   const select = page.getByLabel('Hava durumu');
   const snapshot = () =>

@@ -38,7 +38,7 @@ try {
     });
     await cdp?.send('WebAudio.enable').catch(() => {});
   }
-  await page.goto(args.find((arg) => !arg.startsWith('--')) || config.use.baseURL);
+  await page.goto((args.find((arg) => !arg.startsWith('--')) || config.use.baseURL) + '#pist');
   await page.waitForFunction(() => window.__ALTITUDE__?.sim.activeFdm.name === 'jsbsim-wasm');
   if (aircraft) {
     await page.keyboard.press('p');

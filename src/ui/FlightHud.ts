@@ -6,20 +6,10 @@ import type { createDaylight } from '@/environment/Daylight';
 import { gates, turnHint, type Slalom } from '@/environment/Slalom';
 import { WEATHER, type WeatherId } from '@/environment/Weather';
 import { describePlace } from '@/terrain/places';
+import { flightCue, type InputDevice } from '@/ui/flightCue';
 import { clamp, MPS_TO_FPM, MPS_TO_KT, M_TO_FT, RAD2DEG, type Vec3 } from '@/utils/math';
 
 const compassPoints = ['K', 'KD', 'D', 'GD', 'G', 'GB', 'B', 'KB'];
-const maneuverHints = {
-  height: 'Akrobasi · Yerden 330 ft yüksel',
-  flaps: 'Akrobasi · Flapları kapat',
-  power: 'Akrobasi · Gazı %70’e çıkar',
-  speed: 'Akrobasi · 115 kt’ye hızlan',
-  level: 'Akrobasi · Düz uçuşa geç',
-  release: 'Akrobasi · Bırakıp tekrar dene',
-  loop: 'Takla · Toparlamak için bırak',
-  rollLeft: 'Sol tono · Toparlamak için bırak',
-  rollRight: 'Sağ tono · Toparlamak için bırak',
-};
 const shortcuts = [
   ['W / S', 'Gaz artır / azalt'],
   ['↓ / ↑', 'Burun yukarı / aşağı'],
@@ -40,6 +30,28 @@ const shortcuts = [
   ['P', 'Uçak seç / duraklat'],
   ['U', 'Göstergeleri gizle / göster'],
 ];
+
+const padShortcuts = [
+  ['RT / LT', 'Gaz artır / azalt'],
+  ['Sol kol', 'Burun ve yatış, yerde yön'],
+  ['LB / RB', 'Dümen'],
+  ['Sağ kol', 'Etrafa bak (basınca ortala)'],
+  ['A', 'Fren (basılı tut)'],
+  ['B / X', 'Flap aç / kapat'],
+  ['Y', 'Sonraki kamera'],
+  ['Yön ↑ / ↓', 'İniş farları / motor'],
+  ['Yön ← / →', 'Trim (gerçekçi)'],
+  ['View / Menu', 'Harita / duraklat'],
+];
+
+/** On/off choices in the settings panel. */
+const switches = {
+  assisted: ['Yardımlı uçuş', 'Kapatınca tüm kumanda sende (T)'],
+  minimap: ['Mini harita', 'Uçuşta çevreni gösterir'],
+  hints: ['Uçuş ipuçları', 'Kalkış ve akrobasi adımları'],
+  invertPad: ['Gamepad ekseni ters', 'Kolu yukarı itince burun kalkar'],
+} as const;
+export type SwitchId = keyof typeof switches;
 
 function dial(id: string, label: string, unit: string, caption: string) {
   const ticks = Array.from(
@@ -78,8 +90,15 @@ const plane = icon(
   'M12 2q1.5 0 1.5 3v4l8 5v2l-8-2v4l2 2v1l-3.5-1-3.5 1v-1l2-2v-4l-8 2v-2l8-5V5q0-3 1.5-3Z',
 );
 const wind = icon('M2 8h9a3 3 0 1 0-3-3M5 12h14a3 3 0 1 0-3-3M2 16h10a3 3 0 1 1-3 3');
-const helpText = shortcuts
-  .map(([key, text]) => `<li><span>${text}</span><kbd>${key}</kbd></li>`)
+const keyList = (rows: string[][]) =>
+  rows.map(([key, text]) => `<li><span>${text}</span><kbd>${key}</kbd></li>`).join('');
+const switchList = Object.entries(switches)
+  .map(
+    ([id, [label, text]]) => `
+  <button class="switch" data-switch="${id}" role="switch" aria-checked="false" aria-label="${label}">
+    <span>${label}</span><small>${text}</small><i></i>
+  </button>`,
+  )
   .join('');
 
 const aircraftOptions = Object.entries(fleet)
@@ -155,7 +174,7 @@ const template = `
       </header>
       <p id="crash-reason" hidden></p>
       <div id="flight-settings" hidden>
-        <button id="power-mode" data-action="power" role="switch" aria-checked="false" aria-label="Tasarruf modu">
+        <button id="power-mode" class="switch" data-action="power" role="switch" aria-checked="false" aria-label="Tasarruf modu">
           <span>Tasarruf modu</span>
           <span id="recent-fps"></span>
           <small id="render-limit">Dengeli · 60 FPS sınırı</small>
@@ -186,8 +205,9 @@ const template = `
           <input id="fov" type="range" min="${FOV.min}" max="${FOV.max}" step="1" value="${FOV.initial}">
         </div>
       </div>
+      <div id="switches" hidden>${switchList}</div>
       <div id="departures">
-        <h3>Yeni uçuş <span id="aircraft-hint" role="status"></span></h3>
+        <h3><b id="departures-title"></b> <span id="aircraft-hint" role="status"></span></h3>
         <div id="hangar" role="group" aria-label="Uçak seçimi">${aircraftOptions}</div>
         <button data-action="slalom">${flag}Kıyı slalomu<small>${gates.length} halka · Havada başla</small></button>
         <div>
@@ -201,19 +221,24 @@ const template = `
       </div>
       <p id="acro-guide" hidden>Şimşek X ile hemen akrobasiye başlamak için Yardımlı modda Kıyı turu’nu seç. Düz uçuşta <span id="acro-input"></span> Gerçekçi modda tüm manevraları kendin yaparsın.</p>
       <p id="slalom-guide" hidden>Kıyı slalomunda turuncu halkadan geç. Mavi halkalar sıradaki dönüşleri gösterir. Bir halkayı kaçırırsan diğerine devam et. Parkur boyunca Şimşek X’in yardımlı akrobasi hareketleri kapalıdır.</p>
-      <div id="guide"><ul>${helpText}</ul>
+      <div id="guide"><ul>${keyList(shortcuts)}</ul>
         <p>Yardımlı modda W ile tam gaz ver. <span id="guide-speed">55</span> kt’de ↓ tuşunu uçak yükselene kadar tut, sonra bırak. Tam gazda tırmanış sürer. Düz uçuş için gazı %75’e indir. Dar dönüş için ← veya → ile ↓ tuşunu birlikte tut. Hızlı alçalmak için S ile gazı azalt ve ↑ tuşunu basılı tut. Yere yaklaşırken ↑ tuşunu bırak. Tekerler yere değince B ile frenle.</p>
       </div>
+      <div id="pad-guide" hidden><h3>Gamepad</h3><ul>${keyList(padShortcuts)}</ul></div>
       <div id="mobile-guide" hidden>
         <p>Sol kolu yukarı kaydırıp tam gaz ver. <span id="mobile-speed">55</span> kt’de sağ kolu uçak yükselene kadar aşağı çek, sonra bırak. Düz uçuş için gazı %75’e indir. Hızlı alçalmak için gazı azalt ve sağ kolu yukarı it. Yere yaklaşırken kolu bırak.</p>
         <p>Sağa veya sola sürükleyerek yerde yön ver, havada yatış yap. Hız ve irtifa kazanınca daha dar dönüş için kolu yana yatırıp hafifçe aşağı çek. F+ ve F− ile flapları ayarla. İnişte gazı kes ve Fren’e basılı tut.</p>
         <p>Manzarayı sürükleyerek etrafa bak, iki parmakla yakınlaş. Kamera simgesiyle takip, kokpit, yakın takip, kanat ve serbest kamera arasında geçiş yap. Küçük haritaya dokununca büyük harita açılır.</p>
       </div>
       <div class="actions">
-        <button data-action="resume">${play}Devam et</button>
+        <button data-action="start" hidden>${play}Pistten başla</button>
+        <button data-action="resume">${play}<span id="resume-label"></span></button>
         <button data-action="reset">${retry}Piste dön</button>
+        <button data-action="settings" hidden>Ayarlar</button>
+        <button data-action="help" id="menu-help" hidden>Kontroller</button>
         <button data-action="lights" id="landing-lights" aria-pressed="true" hidden>İniş farları açık</button>
         <button data-action="engine" id="ignition" hidden>Motoru durdur</button>
+        <button data-action="menu" hidden>Ana menü</button>
       </div>
     </section>
   </div>
@@ -224,6 +249,9 @@ export type HudAction =
   | 'mode'
   | 'pause'
   | 'help'
+  | 'settings'
+  | 'menu'
+  | 'start'
   | 'map'
   | 'reset'
   | 'resume'
@@ -245,7 +273,7 @@ const crashReasons: Record<CrashReason, string> = {
   overload: 'Uçak aşırı G yükünden dağıldı. Yüksek hızda kumandayı yumuşak kullan.',
   overspeed: 'Uçak aşırı hızdan dağıldı. “AŞIRI HIZ” uyarısında gazı kes ve burnu yavaşça kaldır.',
 };
-export type Panel = 'pause' | 'help' | 'map' | 'crash' | null;
+export type Panel = 'menu' | 'pause' | 'settings' | 'help' | 'map' | 'crash' | null;
 
 export class FlightHud {
   readonly root = document.createElement('div');
@@ -257,12 +285,17 @@ export class FlightHud {
   private flew = false;
   private rotateKt = 55;
   private vneKt: number = fleet.c172.vneKt;
+  private device: InputDevice;
+  private padSeen = false;
   selectedAircraft: AircraftId = 'c172';
+  /** Called when the pilot picks another aircraft in the menu. */
+  onSelect: (id: AircraftId) => void = () => {};
 
   constructor(
     action: (command: HudAction) => void,
     private readonly touch: boolean,
   ) {
+    this.device = touch ? 'touch' : 'keys';
     this.root.className = touch ? 'hud touch' : 'hud';
     this.root.innerHTML = template;
     if (touch) {
@@ -289,7 +322,10 @@ export class FlightHud {
       };
     }
     for (const button of this.fields.hangar.querySelectorAll('button')) {
-      button.onclick = () => this.selectAircraft(button.dataset.aircraft as AircraftId);
+      button.onclick = () => {
+        this.selectAircraft(button.dataset.aircraft as AircraftId);
+        this.onSelect(this.selectedAircraft);
+      };
     }
     this.fields['quick-flight'].onclick = this.fields['choose-plane'].onclick = () =>
       action('pause');
@@ -299,10 +335,43 @@ export class FlightHud {
 
   private selectAircraft(id: AircraftId) {
     this.selectedAircraft = id;
+    // The main menu shows the choice at once. The pause screen keeps the one in flight.
+    if (this.root.classList.contains('menu')) this.text('current-plane', fleet[id].name);
     for (const button of this.fields.hangar.querySelectorAll('button')) {
       button.setAttribute('aria-pressed', String(button.dataset.aircraft === id));
     }
     this.text('aircraft-hint', 'Başlangıç noktası seç');
+  }
+
+  /** Show hints for the controls last used. A gamepad also adds its own help list. */
+  setDevice(device: InputDevice) {
+    this.device = device;
+    this.padSeen ||= device === 'pad';
+    this.root.classList.toggle('pad', device === 'pad');
+    this.nextUpdate = 0;
+  }
+
+  bindSwitches(onChange: (id: SwitchId, on: boolean) => void) {
+    for (const button of this.switchButtons()) {
+      button.onclick = () =>
+        onChange(button.dataset.switch as SwitchId, button.getAttribute('aria-checked') !== 'true');
+    }
+  }
+
+  setSwitch(id: SwitchId, on: boolean) {
+    for (const button of this.switchButtons()) {
+      if (button.dataset.switch === id) button.setAttribute('aria-checked', String(on));
+    }
+    this.root.classList.toggle('no-' + id, !on);
+  }
+
+  private switchButtons() {
+    return this.fields.switches.querySelectorAll('button');
+  }
+
+  setFov(degrees: number) {
+    (this.fields.fov as HTMLInputElement).valueAsNumber = degrees;
+    this.text('fov-value', degrees + '°');
   }
 
   showAircraftError() {
@@ -410,6 +479,7 @@ export class FlightHud {
     fps: number,
     active: AircraftId,
     reason: CrashReason | null = null,
+    nested = false,
   ) {
     const plane = fleet[active];
     this.text('aircraft-name', plane.name);
@@ -430,30 +500,46 @@ export class FlightHud {
       this.fields['crash-reason'].hidden = which !== 'crash' || !reason;
       if (reason) this.text('crash-reason', crashReasons[reason]);
       this.fields['panel-title'].textContent = {
+        menu: 'Nereden başlayalım?',
         pause: 'Uçuş duraklatıldı',
+        settings: 'Ayarlar',
         help: 'Kontroller',
         map: 'Harita',
         crash: 'Kaza',
       }[which];
-      this.fields.guide.hidden = this.touch || which !== 'help';
-      this.fields['slalom-guide'].hidden = which !== 'help';
-      this.fields['acro-guide'].hidden = active !== 'simsek' || which !== 'help';
-      this.fields['mobile-guide'].hidden = !this.touch || which !== 'help';
-      this.fields['landing-lights'].hidden = which !== 'pause';
-      this.fields.ignition.hidden = !this.touch || which !== 'pause';
-      this.fields['sun-settings'].hidden = which !== 'pause';
-      this.fields['sound-settings'].hidden = which !== 'pause';
-      this.fields['camera-settings'].hidden = which !== 'pause';
-      if (which === 'pause') {
+      const choosing = which === 'menu' || which === 'pause';
+      const show = (element: Element | null, visible: boolean) =>
+        element!.toggleAttribute('hidden', !visible);
+      const action = (name: HudAction) => this.root.querySelector(`.actions [data-action=${name}]`);
+      const help = which === 'help';
+      show(this.fields.guide, help && !this.touch);
+      show(this.fields['pad-guide'], help && this.padSeen);
+      show(this.fields['slalom-guide'], help);
+      show(this.fields['acro-guide'], help && active === 'simsek');
+      show(this.fields['mobile-guide'], help && this.touch);
+      show(this.fields.departures, choosing);
+      show(this.fields['flight-settings'], choosing || which === 'settings');
+      show(this.fields['sun-settings'], choosing || which === 'settings');
+      show(this.fields['sound-settings'], choosing || which === 'settings');
+      show(this.fields['camera-settings'], which === 'settings');
+      show(this.fields.switches, which === 'settings');
+      show(action('start'), which === 'menu');
+      show(action('resume'), which !== 'menu' && which !== 'crash');
+      show(action('reset'), which === 'crash' || (!nested && which !== 'menu'));
+      show(action('settings'), choosing);
+      show(action('help'), which === 'menu');
+      show(action('lights'), which === 'pause');
+      show(action('engine'), which === 'pause' && (this.touch || this.device === 'pad'));
+      show(action('menu'), which === 'pause' || which === 'crash');
+      show(action('resume')!.querySelector('svg'), !nested);
+      this.text('resume-label', nested ? 'Geri' : 'Devam et');
+      this.text('departures-title', which === 'menu' ? 'Uçağın ve rotan' : 'Yeni uçuş');
+      this.showTime(minutes);
+      if (choosing) {
         this.selectAircraft(active);
-        this.showTime(minutes);
         this.text('recent-fps', fps ? `Son ölçüm ${fps} FPS` : '');
       }
       this.text('ignition', engineRunning ? 'Motoru durdur' : 'Motoru çalıştır');
-      this.fields.departures.hidden = which !== 'pause';
-      this.fields['flight-settings'].hidden = which !== 'pause';
-      this.root.querySelector<HTMLButtonElement>('[data-action=resume]')!.hidden =
-        which === 'crash';
       const dialog = veil.querySelector('section')!;
       dialog.scrollTop = 0;
       if (which !== 'map') dialog.focus({ preventScroll: true });
@@ -525,6 +611,7 @@ export class FlightHud {
     elapsed: number,
     maneuver: ReturnType<FlightControls['maneuverStatus']>,
     course?: Slalom,
+    terrain = false,
   ) {
     if (s.altitudeAGL > 3) this.flew = true;
     if (elapsed + 0.0005 < this.nextUpdate || this.root.classList.contains('clean')) return;
@@ -557,42 +644,23 @@ export class FlightHud {
     this.fields.course.toggleAttribute('hidden', !course);
     if (course) this.showCourse(course, s, elapsed);
 
-    let cue = '';
-    if (s.stalling) cue = 'STALL · Burnu indir';
-    else if (kt > this.vneKt) cue = 'AŞIRI HIZ · Gazı kes, burnu yavaşça kaldır';
-    else if (!s.engineRunning)
-      cue = this.touch
-        ? 'Motor durdu · Menüden çalıştır'
-        : 'Motor durdu &nbsp; <kbd>I</kbd> Çalıştır';
-    else if (s.brakes > 0.2) cue = 'Fren aktif';
-    else if (s.onGround && this.flew && s.throttle < 0.25) {
-      cue =
-        (s.hardLanding ? 'Sert iniş' : 'İniş') +
-        (groundSpeed > 0.5
-          ? this.touch
-            ? ' · Frenle'
-            : ' &nbsp; <kbd>B</kbd> Fren'
-          : ' tamamlandı');
-    } else if (s.onGround && kt >= this.rotateKt - 0.5)
-      cue = this.touch ? 'Sağ kolu aşağı çek' : '<kbd>↓</kbd> Burnu kaldır';
-    else if (s.onGround && s.throttle < 0.98)
-      cue = this.touch
-        ? `Tam gaz · ${this.rotateKt} kt’de kalkış`
-        : `<kbd>W</kbd> Tam gaz &nbsp;·&nbsp; ${this.rotateKt} kt’de <kbd>↓</kbd> Kalkış`;
-    else if (s.onGround)
-      cue = this.touch
-        ? `${this.rotateKt} kt’de sağ kolu aşağı çek`
-        : `${this.rotateKt} kt’de <kbd>↓</kbd> Burnu kaldır`;
-    else if (course) cue = '';
-    else if (maneuver === 'ready')
-      cue = this.touch
-        ? 'Kolu tut · ↓ Takla · ← → Tono'
-        : 'Basılı tut &nbsp; <kbd>↓</kbd> Takla &nbsp; <kbd>←</kbd><kbd>→</kbd> Tono';
-    else if (maneuver) cue = maneuverHints[maneuver];
+    const message = flightCue(s, {
+      device: this.device,
+      invertPad: !this.root.classList.contains('no-invertPad'),
+      rotateKt: this.rotateKt,
+      vneKt: this.vneKt,
+      flew: this.flew,
+      terrain,
+      racing: !!course,
+      maneuver,
+    });
+    const hidden = message?.level === 'hint' && this.root.classList.contains('no-hints');
+    const cue = message && !hidden ? message.html : '';
     const el = this.fields.cue;
     if (el.dataset.cue !== cue) {
       el.dataset.cue = cue;
       el.innerHTML = cue;
+      el.className = message?.level ?? '';
       el.hidden = !cue;
     }
   }

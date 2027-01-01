@@ -62,7 +62,7 @@ function manualKey(value: number, direction: number, rate: number, dt: number, n
   return clamp(value + direction * step, -1, 1);
 }
 
-/** Keyboard and touch both drive the same control surfaces. */
+/** Keyboard, touch and gamepad all drive the same control surfaces. */
 export class FlightControls {
   allowManeuvers = true;
   private readonly held = new Map<string, string>();
@@ -82,6 +82,9 @@ export class FlightControls {
   private touchX = 0;
   private touchY = 0;
   private braking = false;
+  private rudder = 0;
+  private lever = 0;
+  private trimWheel = 0;
 
   constructor() {
     window.addEventListener('keydown', this.onKeyDown);
@@ -161,6 +164,20 @@ export class FlightControls {
     this.inputs.throttle = clamp(value, 0, 1);
   }
 
+  /** Gamepad pedals in `[-1, 1]`. */
+  setRudder(value: number) {
+    this.rudder = clamp(value, -1, 1);
+  }
+
+  /** Move the throttle lever while held, at up to the rate of the keys. */
+  setLever(rate: number) {
+    this.lever = clamp(rate, -1, 1);
+  }
+
+  setTrim(rate: number) {
+    this.trimWheel = clamp(rate, -1, 1);
+  }
+
   setBrake(held: boolean) {
     this.braking = held;
   }
@@ -189,6 +206,7 @@ export class FlightControls {
     this.held.clear();
     this.heldAxis = this.holdTime = null;
     this.touchX = this.touchY = 0;
+    this.rudder = this.lever = this.trimWheel = 0;
     this.braking = false;
   };
 
@@ -224,13 +242,13 @@ export class FlightControls {
   /** Called once per physics tick. The returned object is reused. */
   readonly update = (dt: number, state: Readonly<FlightState>): Readonly<ControlInputs> => {
     const c = this.inputs;
-    c.throttle = clamp(c.throttle + (this.axis('KeyW', 'KeyS') * dt) / 3, 0, 1);
+    c.throttle = clamp(c.throttle + ((this.axis('KeyW', 'KeyS') || this.lever) * dt) / 3, 0, 1);
     c.brakes = damp(c.brakes, Number(this.braking || this.held.has('KeyB')), 12, dt);
     const pitch = this.touchY || this.axis('ArrowDown', 'ArrowUp');
     const lateral = this.axis('ArrowRight', 'ArrowLeft');
     let roll = state.onGround ? 0 : this.touchX;
     const steer = state.onGround ? this.touchX : 0;
-    const yaw = steer || this.axis('KeyD', 'KeyA');
+    const yaw = this.axis('KeyD', 'KeyA') || this.rudder || steer;
     if (!this.assisted) {
       // Start at the actual surface commands, never the previous climb/bank requests.
       // Offset most of the prop torque without sensing bank, heading or altitude.
@@ -240,7 +258,8 @@ export class FlightControls {
         ? damp(c.roll, roll + bias * (1 - Math.abs(roll)), 4, dt)
         : manualKey(c.roll, lateral, 1.25, dt, bias);
       c.yaw = state.onGround ? damp(c.yaw, yaw, 5, dt) : manualKey(c.yaw, yaw, 1, dt);
-      const trim = this.axis('Period', 'Comma') || this.axis('BracketRight', 'BracketLeft');
+      const trim =
+        this.axis('Period', 'Comma') || this.axis('BracketRight', 'BracketLeft') || this.trimWheel;
       c.pitchTrim = clamp(c.pitchTrim + trim * dt * 0.12, -1, 1);
       return c;
     }

@@ -3,10 +3,10 @@
 ## 📍 KALDIĞIMIZ YER
 | | |
 |---|---|
-| **Şu anki faz** | Faz 4 — Sürükleyicilik |
-| **Son tamamlanan adım** | **4.6** Mini harita ve tam harita |
-| **Sıradaki adım** | **4.7** Canlı ana menü, ek ayarlar, uyarılar ve gamepad |
-| **Bekleyen (kullanıcı)** | 4.7'ye geçiş için onay. Hazır GLB isteğe bağlı. |
+| **Şu anki faz** | Faz 5 — QA |
+| **Son tamamlanan adım** | **4.7** Canlı ana menü, ayarlar, uyarılar ve gamepad |
+| **Sıradaki adım** | **5.1** Fizik test paketini tamamla |
+| **Bekleyen (kullanıcı)** | 5.1'e geçiş için onay. Hazır GLB isteğe bağlı. |
 | **Çalıştırma ve yayınlama** | [Statik yayın, Docker Compose ve Vite komutları](README.md) |
 | **Son güncelleme** | 2027-01-01 |
 
@@ -18,9 +18,9 @@ Faz 0 Hazırlık        ████████░░ 5/6  (harici GLB isteğe 
 Faz 1 Oynanabilir     ██████████ 10/10
 Faz 2 Dünya           ██████████ 9/9
 Faz 3 Görsel kalite   ██████████ 7/7
-Faz 4 Sürükleyicilik  ██████░░░░ 4/7
+Faz 4 Sürükleyicilik  ██████████ 7/7
 Faz 5 QA              ░░░░░░░░░░ 0/6
-TOPLAM                          35/45
+TOPLAM                          38/45
 ```
 
 ---
@@ -98,7 +98,7 @@ Her adımda aynı rotalarda FPS ve p95 kare süresini önceki sürümle karşıl
 - [x] 4.4 Beş hava seçeneği, görüş, ışık, rüzgâr, türbülans, kokpit titreşimi, yağmur ve hava sesleri
 - [x] 4.5 Diğer kameralar (yakın, kanat, orbit), FOV/zoom
 - [x] 4.6 Mini harita + tam harita
-- [~] 4.7 Yükleme aşamaları, hata sonrası yeniden deneme ve pistte uçak ile rota seçimi hazır. Canlı ana menü, ek ayarlar, uyarılar ve gamepad bekliyor.
+- [x] 4.7 Yükleme aşamaları, hata sonrası yeniden deneme, canlı ana menü, saklanan ayarlar, öncelikli uçuş uyarıları ve gamepad
 
 ## Faz 5 — QA
 - [ ] 5.1 Fizik test paketi tamamla

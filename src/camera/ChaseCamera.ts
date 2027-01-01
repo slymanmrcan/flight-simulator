@@ -111,7 +111,8 @@ export class ChaseCamera {
     return b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
   }
 
-  private look(yaw: number, tilt: number) {
+  /** Turn the view by radians, as a drag or a gamepad stick does. */
+  look(yaw: number, tilt: number) {
     this.orbit += yaw;
     if (this.cockpit) this.orbit = clamp(this.orbit, -1.32, 1.32);
     const [low, high] = this.cockpit
@@ -129,7 +130,7 @@ export class ChaseCamera {
     this.zoom = clamp(this.zoom * factor, near, far);
   }
 
-  private recentre() {
+  recentre() {
     this.orbit = this.tilt = 0;
     this.zoom = 1;
     this.anchor = null;
@@ -172,6 +173,31 @@ export class ChaseCamera {
   setFov(degrees: number) {
     this.fov = clamp(degrees, FOV.min, FOV.max);
     this.applyLens();
+  }
+
+  /** Drift slowly around the parked aircraft, with room for the menu on its left. */
+  showcase(s: Readonly<FlightState>, seconds: number) {
+    const { camera } = this;
+    const wide = camera.aspect > 1.3;
+    const yaw = s.heading + 0.72 + 0.26 * Math.sin(seconds * 0.07);
+    const radius = (wide ? 14.5 : 17) + 1.4 * Math.sin(seconds * 0.05);
+    const height = 1.9 + 0.7 * Math.sin(seconds * 0.043 + 1);
+    camera.near = 0.8;
+    camera.fov = 36;
+    camera.updateProjectionMatrix();
+    camera.up.set(0, 1, 0);
+    camera.position.set(
+      s.position.x + Math.sin(yaw) * radius,
+      s.position.y + height,
+      s.position.z - Math.cos(yaw) * radius,
+    );
+    const shift = wide ? 0.5 * radius * Math.tan((18 * Math.PI) / 180) * camera.aspect : 0;
+    this.target.set(
+      s.position.x + Math.cos(yaw) * shift,
+      s.position.y + 1.1,
+      s.position.z + Math.sin(yaw) * shift,
+    );
+    camera.lookAt(this.target);
   }
 
   private get mounted() {

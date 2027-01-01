@@ -743,3 +743,17 @@ Tip denetimi, ESLint, Prettier, üretim derlemesi, 137 Vitest ve `--workers=1` i
 **Sınırlar** — Büyük harita açıkken uçuş durur. Haritada hedef seçme yok. Çok yakınlaştırınca arazi yumuşak görünür, çünkü bir piksel 40 m'dir. İki parmak hareketi fiziksel telefonda denenmedi.
 
 **Sıradaki** — 4.7 Canlı ana menü, ek ayarlar, uyarılar ve gamepad.
+
+## 2027-01-01 — 4.7 Canlı ana menü, ayarlar, uyarılar ve gamepad
+
+- Oyun apronda park etmiş uçağın canlı görüntüsüyle açılır. Uçak seçince modeli ve uçuş dinamiği birlikte değişir. Peş peşe seçimlerde yalnız sonuncusu uygulanır. Yardım, ayarlar ve harita açıldıkları ekrana döner. `#pist` adresi menüyü atlar.
+- Kamera, görüş açısı ve yeni anahtarlar **Ayarlar** ekranında. Ses, tasarruf, görüş açısı, yardımlı uçuş, mini harita, ipuçları, gamepad ekseni ve son uçak tarayıcıda saklanır. Bozuk kayıt varsayılana döner.
+- Uyarılar tek bir öncelik sırasından geçer ve kırmızı veya sarı görünür. Yeni uyarılar: düşük irtifa, az yakıt ve biten yakıt. Düşük irtifa 7 saniye sonraki yolu arazi, su ve binalarla karşılaştırır. İpuçları kapatılınca uyarılar kalır.
+- Standart yerleşimli gamepad ile uçuş, menü ve harita kullanılır. Ekran değişirken basılı kalan düğme yeni ekranda iş yapmaz. Bağlantı koparsa uçuş duraklar.
+- Çevrimdışı çalışan uygulama `#` içeren adreste sayfayı önbellekte bulamıyordu, düzeltildi.
+
+**Doğrulama** — Tip denetimi, ESLint, Prettier, üretim derlemesi, 160 Vitest ve `--workers=1` ile 30 Chromium testi geçti. Üretim paketinde çevrimdışı telefon testi geçti. Üç pistin iki yönünde 3,5° yaklaşmada irtifa uyarısı çıkmadı. C172 kıyı turunda tam dalışta uyarı 94 m'de, çarpmaya yaklaşık 8 saniye kala geldi. Masaüstünde menü 30, uçuş 60 FPS. Telefon emülasyonunda ikisi de 30 FPS. Menü 667×320 ile 1920×1080 arasında taşmadı, yalnız 1000×600 pencerede dikey kaydırma gerekti. Çevrimdışı paket gzip ile yaklaşık 944 kB.
+
+**Sınırlar** — Gamepad taklit edilen girdiyle sınandı, gerçek bir gamepad ve fiziksel telefon denenmedi. Tarayıcının "standart" olarak tanımadığı gamepad'ler çalışmaz. Gamepad ile harita açıkken panel düğmeleri arasında gezilmez. Telefonda menü paneli uçağın büyük bölümünü örter.
+
+**Sıradaki** — 5.1 Fizik test paketini tamamla.

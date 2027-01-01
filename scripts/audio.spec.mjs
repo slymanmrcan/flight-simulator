@@ -5,7 +5,7 @@ test('Uçuş sesi ilk etkileşimde başlar, duraklatma ve sessize alma işlemeyi
 }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('/');
+  await page.goto('/#pist');
   await page.waitForFunction(() => window.__ALTITUDE__?.sim.stats.simTime > 0.25);
   const status = () => page.evaluate(() => window.__ALTITUDE__.audio.context?.state);
   const toggle = page.locator('#sound-toggle');
@@ -53,7 +53,7 @@ test('Uçuş sesi ilk etkileşimde başlar, duraklatma ve sessize alma işlemeyi
 test('Web Audio çıktısı motor, pervane, rüzgâr, kokpit, stall ve tekerlek temasını izler', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/#pist');
   const levels = await page.evaluate(async () => {
     const { createFlightMix } = await import('/src/audio/FlightAudio.ts');
     const { createEmptyFlightState } = await import('/src/physics/FlightDynamics.ts');
@@ -132,7 +132,7 @@ test('Web Audio çıktısı motor, pervane, rüzgâr, kokpit, stall ve tekerlek 
 test('Yağmur, cama vuran damlalar, yer rüzgârı ve türbülans ayrı ayrı duyulur', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/#pist');
   const levels = await page.evaluate(async () => {
     const { createFlightMix } = await import('/src/audio/FlightAudio.ts');
     const { createEmptyFlightState } = await import('/src/physics/FlightDynamics.ts');

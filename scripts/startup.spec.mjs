@@ -22,7 +22,7 @@ test('Arazi yüklenemezse yeniden deneme piste ve uçuş seçimine ulaştırır'
   await page.goto('/');
   await expect(page.locator('#startup')).toContainText('Uçuş yüklenemedi');
   await page.getByRole('link', { name: 'Tekrar dene' }).click();
-  await page.getByRole('button', { name: 'Uçak ve rota' }).click();
+  await expect(page.locator('#panel-title')).toHaveText('Nereden başlayalım?');
   await expect(page.locator('#startup')).toBeHidden();
   await page.getByRole('button', { name: /Toros ST/ }).click();
   await page.getByRole('button', { name: /Kıyı turu/ }).click();
@@ -32,7 +32,7 @@ test('Arazi yüklenemezse yeniden deneme piste ve uçuş seçimine ulaştırır'
 });
 
 test('Görüntü geri gelene kadar uçuş ve ses durur, pilot onayıyla devam eder', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#pist');
   await page.getByRole('button', { name: 'Uçak ve rota' }).click();
   await page.getByRole('button', { name: /Kıyı turu/ }).click();
   await page.waitForFunction(() => window.__ALTITUDE__.sim.stats.simTime > 0.5);

@@ -178,6 +178,14 @@ export class FlightMap {
     this.drawFull();
   }
 
+  /** Pan in screen widths and zoom by e-folds, for a gamepad. */
+  steer(right: number, down: number, zoom: number) {
+    const span = Math.min(this.view.width, this.view.height) / this.view.scale;
+    this.view.x += right * span;
+    this.view.z += down * span;
+    this.zoom(Math.exp(zoom));
+  }
+
   private centre() {
     this.view.x = this.pose.position.x;
     this.view.z = this.pose.position.z;

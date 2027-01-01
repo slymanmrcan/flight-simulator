@@ -4,14 +4,16 @@ Uçuş simülatörü WebGL 2 destekli bir tarayıcıda çalışır. Komutları `
 
 ## İlk uçuş
 
-Doğrudan pistten kalkabilir veya **Uçak ve rota → Kıyı turu** ile havada başlayabilirsin. Başka bir uçağa geçmek için önce uçağı, sonra pisti veya rotayı seç. **Devam et** önceki uçuşu sürdürür. Telefonda ekranı yatay çevir. **Kontroller** düğmesi kullandığın cihaza uygun rehberi açar.
+Oyun ana menüde açılır. Uçağını seçince aprondaki uçak değişir. **Pistten başla** ile ana meydandan kalk veya bir rotaya basıp havada başla. Telefonda ekranı yatay çevir. **Kontroller** düğmesi kullandığın cihaza uygun rehberi açar.
+
+Uçarken **P** uçuşu duraklatır. Oradan devam edebilir, yeni bir uçuş seçebilir veya **Ana menü** ile aprona dönebilirsin. Menüyü atlayıp doğrudan pistte açmak için adresin sonuna `#pist` ekle.
 
 ## Statik sitede yayınla
 
 1. Node.js 24 ile ilk kurulumda `npm ci`, ardından `npm run build` çalıştır. Hazır ZIP kullanıyorsan doğrudan ikinci adıma geç.
 2. `dist/` klasörünün veya ZIP'in **içeriğini** HTTPS üzerinden sun. `index.html`, `sw.js` ve `assets/` aynı dizinde olmalı. Site kökü ve `/oyun/` gibi sonu eğik çizgiyle biten alt klasörler desteklenir.
 3. Sunucu `.wasm` dosyalarını `application/wasm`, `.js` ve `.mjs` dosyalarını JavaScript olarak sunmalı. `index.html` ve `sw.js` için `Cache-Control: no-cache` kullan. Güncellemede tüm paketi birlikte yayınla.
-4. Oyunu açıp **Uçak ve rota** menüsünde “Çevrimdışı uçuş hazır” yazısını bekle. Sekmeyi kapatıp bağlantısız yeniden aç ve bir rota seç. Güncelleme bekliyorsa açık oyun sekmelerinin tamamını kapatıp tekrar aç.
+4. Oyunu açıp ana menüde “Çevrimdışı uçuş hazır” yazısını bekle. Sekmeyi kapatıp bağlantısız yeniden aç ve bir rota seç. Güncelleme bekliyorsa açık oyun sekmelerinin tamamını kapatıp tekrar aç.
 
 Yerel yayın kontrolü için `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort` çalıştır. Başka bir terminalde `node scripts/smoke.mjs http://127.0.0.1:4173/` ve `node scripts/offline.mjs` ile açılışı ve çevrimdışı uçuşu sına. Testler Playwright Chromium kullanır.
 
@@ -63,7 +65,7 @@ sudo nginx -t && sudo systemctl reload nginx
 
 ## C172 ile tırman ve alçal
 
-Oyun Yardımlı modda açılır. **W** ile tam gaz ver. Hava hızı **55 kt** olunca **↓** tuşunu uçak yükselene kadar basılı tut, sonra bırak. Tam gazda tırmanış sürer. Düz uçuş için **S** ile gazı %75’e indir. Dikey hızı **VS** göstergesinden takip edebilirsin.
+Oyun ilk açılışta Yardımlı moddadır. **W** ile tam gaz ver. Hava hızı **55 kt** olunca **↓** tuşunu uçak yükselene kadar basılı tut, sonra bırak. Tam gazda tırmanış sürer. Düz uçuş için **S** ile gazı %75’e indir. Dikey hızı **VS** göstergesinden takip edebilirsin.
 
 **P → Kıyı turu** ile havada başla. Küçük düzeltmeler için **↑** veya **↓** tuşuna kısa bas. Daha dik alçalmak için gazı azaltıp **↑** tuşunu basılı tut. Hız arttıkça ve yere yaklaştıkça yardım dalışı yumuşatır. Toparlanmak için yerden hâlâ yüksekteyken tuşu bırak.
 
@@ -71,9 +73,45 @@ Oyun Yardımlı modda açılır. **W** ile tam gaz ver. Hava hızı **55 kt** ol
 
 Gerçekçi modda oyun pervane torkunun büyük kısmını gaz ve hıza bağlı küçük bir kanatçık hareketiyle dengeler. İrtifayı ve yönü sen tutarsın. **←** veya **→** tuşunu bırakınca kanatlar kendiliğinden düzlenmez. Dönüşten çıkmak için ters yöne kısa bas. Tuşu basılı tutarsan kumanda tam sapmaya kadar gider.
 
+## Gamepad ile uç
+
+Gamepad'i bağlayıp bir düğmesine bas. Ekrandaki ipuçları gamepad düğmelerine döner, **Kontroller** ekranına gamepad listesi eklenir. Düğme adları Xbox yerleşimine göredir.
+
+| Gamepad | Uçuşta ne yapar? |
+| --- | --- |
+| RT / LT | Gazı artırır, azaltır. Ne kadar basarsan o kadar hızlı değişir |
+| Sol kol | Aşağı çekince burun kalkar, yanlara yatırır, yerde yön verir |
+| LB / RB | Dümen |
+| Sağ kol | Etrafa bakar, basınca bakışı ortalar |
+| A | Basılı tutunca frenler |
+| B / X | Flapları açar, kapatır |
+| Y | Sıradaki kamera |
+| Yön tuşları | Yukarı farlar, aşağı motor, sol ve sağ trim |
+| View / Menu | Harita, duraklatma |
+
+Menülerde yön tuşları veya sol kolla gez, **A** ile seç, **B** ile geri dön. Kolu yukarı itince burnun kalkmasını istersen **Ayarlar → Gamepad ekseni ters** seçeneğini aç. Gamepad uçuşta koparsa oyun duraklar.
+
+## Uyarıları izle
+
+Ekranın altında her an yalnızca en önemli uyarı görünür. Kırmızı uyarıda hemen tepki ver.
+
+| Uyarı | Ne yapmalı? |
+| --- | --- |
+| STALL | Burnu indir, hız kazan |
+| DÜŞÜK İRTİFA | Bu yönde birkaç saniye sonra yere, suya veya binaya çarpacaksın. Burnu kaldır veya dön |
+| AŞIRI HIZ | Gazı kes, burnu yavaşça kaldır |
+| MOTOR DURDU, YAKIT BİTTİ, YAKIT AZ | Süzülerek en yakın piste yönel |
+| SERT İNİŞ | Bir sonraki inişte daha yavaş alçal |
+
+Piste normal alçalırken irtifa uyarısı çıkmaz. Kalkış ve akrobasi ipuçlarını **Ayarlar → Uçuş ipuçları** ile kapatabilirsin. Uyarılar açık kalır.
+
+## Ayarlar
+
+Ana menüdeki veya **P** ekranındaki **Ayarlar** düğmesinde tasarruf modu, ses, kamera, görüş açısı, yardımlı uçuş, mini harita, ipuçları ve gamepad ekseni bulunur. Bu seçimler ve son uçağın tarayıcıda saklanır. Kamera, hava durumu ve günün saati her açılışta başlangıç değerine döner.
+
 ## Sınırları bil
 
-Gösterge **AŞIRI HIZ** uyarısı verirse gazı kes ve burnu yavaşça kaldır. Uyarı hızını %20 aşan uçak dağılır. Uyarı C172'de 163, Poyraz S'de 175, Toros ST'de 155, Şimşek X'te 220 kt üzerinde çıkar.
+Uyarı hızını %20 aşan uçak dağılır. **AŞIRI HIZ** uyarısı C172'de 163, Poyraz S'de 175, Toros ST'de 155, Şimşek X'te 220 kt üzerinde çıkar.
 
 Kanat ağaca, binaya veya yamaca değerse uçuş biter. Kaza ekranı nedeni açıklar. Gerçekçi modda stall'a girip toparlayamazsan **T** ile Yardımlı moda geç. Yardımcı önce burnu indirir, yeterli irtifa varsa uçağı düzeltir.
 
@@ -101,13 +139,13 @@ Rüzgâr göstergesi havanın **geldiği yönü** pusula derecesiyle, hızını 
 
 ## Uçuş sesleri
 
-Uçuş başladıktan sonra bir tuşa bas veya ekrana dokun. **K** ya da sağ üstteki hoparlör sesi kapatıp önceki düzeye geri getirir. **P → Ses** kaydırıcısıyla seviyeyi ayarla. Ses başlangıçta %65'tir. Uçak değiştirirken ayarın korunur. Oyun durakladığında veya sekmeyi gizlediğinde ses de durur.
+Uçuş başladıktan sonra bir tuşa bas veya ekrana dokun. **K** ya da sağ üstteki hoparlör sesi kapatıp önceki düzeye geri getirir. **P → Ses** kaydırıcısıyla seviyeyi ayarla. Ses ilk açılışta %65'tir. Ayarın sonraki açılışlarda da korunur. Oyun durakladığında veya sekmeyi gizlediğinde ses de durur.
 
 Marşı duymak için pistte **I** ile motoru durdur, pervane durunca tekrar **I** tuşuna bas. **W** ile gaz verirken motor ve pervane hızlanır. **C** ile kokpite geçince dış sesler boğuklaşır. Havada motoru kessen de rüzgâr ve hava akımıyla dönmeye devam eden pervaneyi duyabilirsin. Stall uyarısı uçuş modelindeki stall durumunu izler.
 
 ## Kamerayı değiştir
 
-**C** sıradaki, **Shift + C** önceki kameraya geçer. Telefonda kamera düğmesini kullan. Menüdeki **P → Kamera** listesinden doğrudan da seçebilirsin.
+**C** sıradaki, **Shift + C** önceki kameraya geçer. Telefonda kamera düğmesini kullan. **P → Ayarlar → Kamera** listesinden doğrudan da seçebilirsin.
 
 | Kamera | Ne gösterir |
 |---|---|
@@ -119,7 +157,7 @@ Marşı duymak için pistte **I** ile motoru durdur, pervane durunca tekrar **I*
 
 - **Etrafa bak:** Görüntüyü sürükle. Çift tıklayınca bakış ve yakınlık başlangıca döner.
 - **Yakınlaş ve uzaklaş:** **Z** ve **X** tuşlarını basılı tut, fare tekerleğini çevir veya telefonda iki parmağını kullan. En uzağa serbest kamera gider, yaklaşık 115 m.
-- **Görüş açısını ayarla:** **P → Görüş açısı** kaydırıcısını sürüklerken sonucu uçuş görüntüsünde görürsün. Kokpit ve kanat kamerası değişimin yarısını uygular. Sayfa yenilenince 46° değerine döner.
+- **Görüş açısını ayarla:** **P → Ayarlar → Görüş açısı** kaydırıcısını sürüklerken sonucu uçuş görüntüsünde görürsün. Kokpit ve kanat kamerası değişimin yarısını uygular. Başlangıç değeri 46°.
 
 **R** seçtiğin kamerayı korur ve bakışı ortalar.
 
