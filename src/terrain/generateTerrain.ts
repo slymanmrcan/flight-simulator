@@ -8,7 +8,7 @@ function smooth(t: number): number {
 }
 
 // Populate once per bake. Lattice lookup is much cheaper than hashing every octave.
-function makeNoise(random: () => number) {
+export function makeNoise(random: () => number) {
   const lattice = new Float32Array(256 * 256);
   for (let i = 0; i < lattice.length; i++) lattice[i] = 2 * random() - 1;
   return (x: number, z: number) => {
@@ -121,7 +121,13 @@ function generateHeight(x: number, z: number, noise: Noise): number {
     v = 1.27 * u + 1.64 * v + 47;
     u = next;
   }
-  const mountains = relief(mx, mz);
+  // Push spurs and side valleys out of the smooth outline of each range, then
+  // ease its foot into the plain instead of meeting it along a crease.
+  const massif = relief(
+    mx + noise(x / 1710, 31 + z / 1710) * 620 + noise(x / 640, 9 + z / 640) * 210,
+    mz + noise(z / 1630, 67 + x / 1630) * 620 + noise(z / 610, 41 + x / 610) * 210,
+  );
+  const mountains = massif * smooth((massif + 70) / 330);
   const rolling = noise(wx / 1320, wz / 1320);
   const lowlands = 15 + Math.min(4300, inland) * 0.025 + rolling * 12 + ridge * 15;
   const highlands = mountains * (0.33 + 0.74 * ridge + 0.12 * rolling);
@@ -190,7 +196,7 @@ function carveWater({ heights, water }: TerrainData, noise: Noise) {
   for (let x = -3000; x <= 12000; x += STEP) {
     const level = 115 * clamp((x + 2000) / 8400, 0, 1);
     const riverZ = 4800 + 550 * Math.sin(x / 1250) + 180 * noise(x / 510, 22);
-    const width = 105 + noise(x / 720, 13) * 28;
+    const width = 60 + noise(x / 720, 13) * 13;
     for (let z = 1000; z <= 8000; z += STEP) {
       const index = (x + HALF) / STEP + ((z + HALF) / STEP) * STRIDE;
       const river = Math.max(Math.abs(z - riverZ) - width, x - 8200);

@@ -10,12 +10,37 @@ import {
   type BakedTerrain,
   type Obstacle,
 } from '@/terrain/terrainData';
+import { clamp, type Vec3 } from '@/utils/math';
 
 const BLOCK = 128;
 const blockKey = (x: number, z: number) => x + z * 1024;
+// Ignore a tip skimming the grass on uneven ground.
+const TIP_MARGIN_M = 0.3;
+
+type WingStrike = (left: Readonly<Vec3>, right: Readonly<Vec3>) => boolean;
+
+/** Height of the wing above `(x, z)` when it passes within `radius` of that point, else `null`. */
+export function wingHeightNear(
+  left: Readonly<Vec3>,
+  right: Readonly<Vec3>,
+  x: number,
+  z: number,
+  radius: number,
+): number | null {
+  const dx = right.x - left.x;
+  const dz = right.z - left.z;
+  const length2 = dx * dx + dz * dz;
+  // A knife-edge wing projects to a point.
+  const t = length2 && clamp(((x - left.x) * dx + (z - left.z) * dz) / length2, 0, 1);
+  const px = left.x + t * dx - x;
+  const pz = left.z + t * dz - z;
+  return px * px + pz * pz <= radius * radius ? left.y + t * (right.y - left.y) : null;
+}
 
 export class TerrainEnvironment extends FlatRunwayEnvironment {
   private readonly blocks = new Map<number, Obstacle[]>();
+  /** Set by the scene, which knows the trees that are actually drawn. */
+  treeStrike: WingStrike = () => false;
 
   constructor(
     private readonly data: BakedTerrain,
@@ -42,6 +67,19 @@ export class TerrainEnvironment extends FlatRunwayEnvironment {
         }
       }
     }
+  }
+
+  wingStrike(left: Readonly<Vec3>, right: Readonly<Vec3>): boolean {
+    const { heights } = this.data;
+    for (const tip of [left, right]) {
+      if (tip.y < sample(heights, tip.x, tip.z, -90) - TIP_MARGIN_M) return true;
+      const key = blockKey(Math.floor(tip.x / BLOCK), Math.floor(tip.z / BLOCK));
+      for (const o of this.blocks.get(key) ?? []) {
+        const y = wingHeightNear(left, right, o.x, o.z, o.radius);
+        if (y !== null && y < o.top) return true;
+      }
+    }
+    return this.treeStrike(left, right);
   }
 
   override groundAt(x: number, z: number): GroundSample {

@@ -320,6 +320,13 @@ body {
   border-top: 0;
   border-bottom: 8px solid var(--accent);
 }
+#place {
+  margin-top: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-shadow: 0 1px 4px #0b192bd0;
+}
 #wind:not([hidden]) {
   position: absolute;
   top: calc(var(--pad) + 54px);

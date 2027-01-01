@@ -57,7 +57,11 @@ export interface EnvironmentQuery {
   groundAt(x: number, z: number): GroundSample;
   /** World-space air mass velocity (wind + turbulence) at `position` in m/s. */
   windAt(position: Readonly<Vec3>): Vec3;
+  /** True when a wing spanning `left` to `right` touches a tree, a building or a hillside. */
+  wingStrike?(left: Readonly<Vec3>, right: Readonly<Vec3>): boolean;
 }
+
+export type CrashReason = 'ground' | 'water' | 'obstacle' | 'overload' | 'overspeed';
 
 const FLAT_GROUND_SAMPLE: GroundSample = {
   height: 0,
@@ -140,6 +144,8 @@ export interface FlightState {
   hardLanding: boolean;
   stalling: boolean;
   crashed: boolean;
+  /** What ended the flight, or `null` while it continues. */
+  crashReason: CrashReason | null;
 
   /** Force magnitudes in Newtons (for F3 diagnostics and physics verification). */
   forces: AerodynamicForces;
@@ -224,6 +230,7 @@ export function createEmptyFlightState(): FlightState {
     hardLanding: false,
     stalling: false,
     crashed: false,
+    crashReason: null,
     forces: { lift: 0, drag: 0, thrust: 0, weight: 0 },
   };
 }
@@ -267,6 +274,7 @@ export function copyFlightState(src: Readonly<FlightState>, out: FlightState): F
   out.hardLanding = src.hardLanding;
   out.stalling = src.stalling;
   out.crashed = src.crashed;
+  out.crashReason = src.crashReason;
 
   out.forces.lift = src.forces.lift;
   out.forces.drag = src.forces.drag;
@@ -324,6 +332,7 @@ export function interpolateFlightState(
   out.hardLanding = curr.hardLanding;
   out.stalling = curr.stalling;
   out.crashed = curr.crashed;
+  out.crashReason = curr.crashReason;
 
   out.forces.lift = lerp(prev.forces.lift, curr.forces.lift, alpha);
   out.forces.drag = lerp(prev.forces.drag, curr.forces.drag, alpha);
@@ -399,6 +408,7 @@ export class IdleFlightDynamics implements FlightDynamics {
     s.hardLanding = false;
     s.stalling = false;
     s.crashed = false;
+    s.crashReason = null;
 
     const weight = C172_MASS_KG * GRAVITY;
     s.forces.weight = weight;

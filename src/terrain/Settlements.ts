@@ -1,14 +1,9 @@
 import {
-  BoxGeometry,
-  BufferGeometry,
   CatmullRomCurve3,
-  Color,
   CylinderGeometry,
   DataTexture,
-  Float32BufferAttribute,
   Group,
   LinearMipmapLinearFilter,
-  Mesh,
   MeshLambertMaterial,
   RepeatWrapping,
   SRGBColorSpace,
@@ -17,17 +12,18 @@ import {
   Vector3,
 } from 'three';
 import { WORLD_RUNWAYS } from '@/airports/WorldRunways';
+import { createLandmarks } from '@/terrain/Landmarks';
+import { createBatch, cube, type Point } from '@/terrain/meshBatch';
+import { PLACES, type PlaceId } from '@/terrain/places';
+import { createRouter, nearRunway, type Site } from '@/terrain/roadRoute';
 import { sample, type Obstacle, type TerrainData } from '@/terrain/terrainData';
 import type { Vec3 } from '@/utils/math';
 
-type Point = [x: number, y: number, z: number];
-type Site = [x: number, z: number];
 type Pad = [left: number, north: number, right: number, south: number];
 const ivory = 0xe5dfcc;
 const red = 0xc13f24;
 const steel = 0x404c53;
 const glass = 0x476776;
-const cube = new BoxGeometry();
 
 // A single repeating storey avoids thousands of subpixel window quads in the distance.
 function facade(daylight: { value: number }) {
@@ -61,120 +57,6 @@ function facade(daylight: { value: number }) {
       );
   };
   return material;
-}
-
-// One indexed mesh per locality so the renderer can cull whole neighbourhoods.
-function batch() {
-  const positions: number[] = [];
-  const colors: number[] = [];
-  const uv: number[] = [];
-  const indices: number[] = [];
-  const tint = new Color();
-
-  function face(color: number, a: Point, b: Point, c: Point, d?: Point) {
-    const i = positions.length / 3;
-    positions.push(...a, ...b, ...c);
-    indices.push(i, i + 1, i + 2);
-    if (d) {
-      positions.push(...d);
-      indices.push(i, i + 2, i + 3);
-    }
-    tint.setHex(color);
-    for (let j = 0; j < (d ? 4 : 3); j++) colors.push(tint.r, tint.g, tint.b);
-  }
-
-  function solid(
-    g: BufferGeometry,
-    color: number,
-    x: number,
-    y: number,
-    z: number,
-    w = 1,
-    h = 1,
-    d = 1,
-  ) {
-    const offset = positions.length / 3;
-    const p = g.getAttribute('position');
-    tint.setHex(color);
-    for (let i = 0; i < p.count; i++) {
-      positions.push(x + w * p.getX(i), y + h * p.getY(i), z + d * p.getZ(i));
-      colors.push(tint.r, tint.g, tint.b);
-    }
-    for (const i of g.index!.array) indices.push(offset + i);
-  }
-
-  function box(
-    color: number,
-    x: number,
-    y: number,
-    z: number,
-    w: number,
-    h: number,
-    d: number,
-    floors = 0,
-  ) {
-    if (floors) {
-      // Leave the neutral corner texel for roofs and chimneys. One storey is below ground.
-      while (uv.length < (positions.length / 3) * 2) uv.push(0, 0);
-      const faceUV = cube.getAttribute('uv');
-      for (let i = 0; i < faceUV.count; i++) uv.push(faceUV.getX(i), faceUV.getY(i) * (floors + 1));
-    }
-    solid(cube, color, x, y, z, w, h, d);
-  }
-
-  function cylinder(
-    color: number,
-    x: number,
-    y: number,
-    z: number,
-    h: number,
-    base: number,
-    top = base,
-    sides = 12,
-  ) {
-    solid(new CylinderGeometry(top, base, h, sides), color, x, y, z);
-  }
-
-  // Pitched roof with the ridge along X.
-  function roof(
-    color: number,
-    x: number,
-    y: number,
-    z: number,
-    w: number,
-    d: number,
-    rise: number,
-  ) {
-    const a: Point = [x - w / 2, y, z - d / 2];
-    const b: Point = [x - w / 2, y, z + d / 2];
-    const c: Point = [x + w / 2, y, z + d / 2];
-    const e: Point = [x + w / 2, y, z - d / 2];
-    const l: Point = [a[0], y + rise, z];
-    const r: Point = [c[0], y + rise, z];
-    face(color, a, l, r, e);
-    face(color, l, b, c, r);
-    face(color, a, b, l);
-    face(color, c, e, r);
-  }
-
-  function mesh(name: string, material: MeshLambertMaterial, castShadow = true) {
-    const geometry = new BufferGeometry();
-    geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
-    geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
-    if (uv.length) {
-      while (uv.length < (positions.length / 3) * 2) uv.push(0, 0);
-      geometry.setAttribute('uv', new Float32BufferAttribute(uv, 2));
-    }
-    geometry.setIndex(indices);
-    geometry.computeVertexNormals();
-    geometry.computeBoundingSphere();
-    const result = new Mesh(geometry, material);
-    result.castShadow = castShadow;
-    result.receiveShadow = true;
-    result.name = name;
-    return result;
-  }
-  return { face, solid, box, cylinder, roof, mesh };
 }
 
 // Local apron coordinates relative to the main threshold or the shorter runways' centres.
@@ -217,7 +99,7 @@ function airfield(
   obstacles: Obstacle[],
 ) {
   const { main, rwy } = a;
-  const b = batch();
+  const b = createBatch();
   const { box, cylinder } = b;
   function obstacle(x: number, z: number, radius: number, height: number) {
     obstacles.push({
@@ -355,7 +237,7 @@ function airfield(
   // Pivot the fabric independently of the static mast.
   const sockZ = main ? -120 : 84;
   cylinder(steel, 28, 3.8, sockZ, 7.6, 0.1);
-  const fabric = batch();
+  const fabric = createBatch();
   for (let i = 0; i < 5; i++) {
     const r = 0.54 - i * 0.067;
     const band = new CylinderGeometry(r, r - 0.067, 0.81, 14, 1, true);
@@ -400,26 +282,91 @@ export function createSettlements(data: TerrainData, daylight = { value: 1 }) {
   const isBuiltUp = (x: number, z: number) =>
     occupied.has(Math.floor(z / 16) * 4096 + Math.floor(x / 16));
 
-  const roads = batch();
+  const roadMaterial = new MeshLambertMaterial({
+    vertexColors: true,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  const roads = createBatch();
+  const level = (x: number, z: number) => sample(data.water, x, z);
+
+  /** Drape a road over the ground and carry it across rivers on a bridge. */
+  function pave(b: ReturnType<typeof createBatch>, width: number, route: readonly Site[]) {
+    const overWater = ([x, z]: Site) => level(x, z) > 0 && ground(x, z) < level(x, z) + 0.4;
+    const line = [...route];
+    // Cross each river in a straight line from bank to bank.
+    for (let i = 1; i < line.length; i++) {
+      if (!overWater(line[i])) continue;
+      const first = Math.max(0, i - 3);
+      while (i < line.length - 1 && overWater(line[i])) i++;
+      const last = Math.min(line.length - 1, i + 3);
+      const [ax, az] = route[first];
+      const [bx, bz] = route[last];
+      for (let j = first + 1; j < last; j++) {
+        const t = (j - first) / (last - first);
+        line[j] = [ax + (bx - ax) * t, az + (bz - az) * t];
+      }
+      i = last;
+    }
+    // Raise the deck over water, then ease it down to both banks at 5%.
+    const deck = line.map((p) => (overWater(p) ? level(p[0], p[1]) + 6 : -Infinity));
+    const length = (i: number) =>
+      Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
+    for (let i = 1; i < line.length; i++)
+      deck[i] = Math.max(deck[i], deck[i - 1] - length(i) * 0.05);
+    for (let i = line.length - 1; i; i--)
+      deck[i - 1] = Math.max(deck[i - 1], deck[i] - length(i) * 0.05);
+
+    const surface = width > 6 ? 0x686560 : 0xab9875;
+    let previous: Point[] = [];
+    let pier = 0;
+    for (let i = 0; i < line.length; i++) {
+      const [px, pz] = line[i];
+      const from = line[Math.max(0, i - 1)];
+      const to = line[Math.min(i + 1, line.length - 1)];
+      const angle = Math.atan2(to[1] - from[1], to[0] - from[0]);
+      const edges = [-0.5, 0.5].map((side): Point => {
+        const x = px - Math.sin(angle) * width * side;
+        const z = pz + Math.cos(angle) * width * side;
+        return [x, Math.max(ground(x, z) + 0.14, deck[i]), z];
+      });
+      if (i) b.face(surface, previous[0], previous[1], edges[1], edges[0]);
+      if (i && deck[i] > ground(px, pz) + 0.5) {
+        const wet = ground(px, pz) < level(px, pz) + 1;
+        const drop = (p: Point): Point => [p[0], wet ? p[1] - 1.5 : ground(p[0], p[2]) - 1, p[2]];
+        const rail = (p: Point): Point => [p[0], p[1] + 0.9, p[2]];
+        // Concrete girders over the river, earth banks up to them. Draw both faces.
+        for (const side of [0, 1]) {
+          const p = previous[side];
+          const q = edges[side];
+          const color = wet ? 0xb5b0a4 : 0x6b6a48;
+          b.face(color, p, drop(p), drop(q), q);
+          b.face(color, q, drop(q), drop(p), p);
+          b.face(0xc9c4b8, p, q, rail(q), rail(p));
+          b.face(0xc9c4b8, rail(p), rail(q), q, p);
+        }
+        pier += length(i);
+        if (wet && pier > 24) {
+          pier = 0;
+          const top = deck[i] - 1;
+          const bottom = ground(px, pz) - 2;
+          b.cylinder(0xa8a398, px, (top + bottom) / 2, pz, top - bottom, 1.5, 1.5, 10);
+        }
+        obstacles.push({ x: px, z: pz, radius: width / 2 + 1, top: deck[i] + 1 });
+      }
+      previous = edges;
+      reserve(px, pz, width / 2 + 5);
+    }
+  }
   function road(width: number, ...points: Site[]) {
     const curve = new CatmullRomCurve3(points.map(([x, z]) => new Vector3(x, 0, z)));
     const line = curve.getSpacedPoints(Math.ceil(curve.getLength() / 7));
-    let previous: Point[] = [];
-    for (let i = 0; i < line.length; i++) {
-      const p = line[i];
-      const from = line[Math.max(0, i - 1)];
-      const to = line[Math.min(i + 1, line.length - 1)];
-      const angle = Math.atan2(to.z - from.z, to.x - from.x);
-      const edges = [-0.5, 0.5].map((side): Point => {
-        const x = p.x - Math.sin(angle) * width * side;
-        const z = p.z + Math.cos(angle) * width * side;
-        return [x, ground(x, z) + 0.14, z];
-      });
-      if (i)
-        roads.face(width > 6 ? 0x686560 : 0xab9875, previous[0], previous[1], edges[1], edges[0]);
-      previous = edges;
-      reserve(p.x, p.z, width / 2 + 5);
-    }
+    pave(
+      roads,
+      width,
+      line.map(({ x, z }) => [x, z]),
+    );
   }
   road(8, [120, -169], [294, -170], [402, -213], [480, -305]);
   road(8, [480, -535], [502, -880], [684, -1096], [711, -1420], [850, -1660], [850, -1753]);
@@ -452,6 +399,7 @@ export function createSettlements(data: TerrainData, daylight = { value: 1 }) {
   // Stucco, stone, terracotta and weathered tile. Set floors into sloping lots.
   const plaster = facade(daylight);
   const cypress = new SphereGeometry(1, 6, 3);
+  const dome = new SphereGeometry(1, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2);
   function lot(x: number, z: number): Point {
     return [x, ground(x, z) + 0.085, z];
   }
@@ -462,11 +410,137 @@ export function createSettlements(data: TerrainData, daylight = { value: 1 }) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
   }
+  type Batch = ReturnType<typeof createBatch>;
+  function house(b: Batch, x: number, z: number, angle: number, storeys: number) {
+    const y = ground(x, z);
+    if (y < level(x, z) + 2) return;
+    const start = b.mark();
+    const w = 9 + random() * 7;
+    const d = 9 + random() * 6;
+    const floors = 1 + Math.floor(random() * storeys);
+    const h = floors * 3.2 + 0.7;
+    const west = x - w / 2;
+    const north = z - d / 2;
+    const south = z + d / 2;
+    b.face(
+      0x3d422b,
+      lot(west - 1, north - 1),
+      lot(west - 1, south + 1),
+      lot(west + w + 1, south + 1),
+      lot(west + w + 1, north - 1),
+    );
+    b.box(walls[Math.floor(random() * walls.length)], x, y + h / 2 - 1.5, z, w, h + 3, d, floors);
+    b.roof(tiles[Math.floor(random() * tiles.length)], x, y + h, z, w + 0.9, d + 0.9, d * 0.22);
+    if (random() > 0.55) b.box(0xb99c7e, x + w * 0.31, y + h + 1.6, z + 1, 0.87, 3.8, 0.79);
+    if (random() > 0.53) {
+      const tx = x + 10.2;
+      const tz = z + random() * 14 - 7;
+      const half = 3 + random() * 4;
+      const width = half > 4.5 ? 1.7 : 2.7;
+      const color = half > 4.5 ? 0x374d2f : 0x637033;
+      b.solid(cypress, color, tx, ground(tx, tz) + half - 0.2, tz, width, half, width * 0.9);
+    }
+    b.turn(start, x, z, angle);
+    obstacles.push({ x, z, top: y + h + d * 0.22, radius: Math.hypot(w, d) / 2 });
+  }
+
+  function mosque(b: Batch, x: number, z: number, angle: number) {
+    const y = ground(x, z);
+    const start = b.mark();
+    b.box(ivory, x, y + 3, z, 15, 8, 15);
+    b.box(0xcfc6b2, x, y + 7.2, z, 15.8, 0.5, 15.8);
+    b.cylinder(ivory, x, y + 8.2, z, 1.9, 6.1, 6.1, 16);
+    b.solid(dome, 0x8b9ba0, x, y + 9.1, z, 6.3, 4.9, 6.3);
+    b.box(ivory, x + 9.5, y + 2, z, 4.5, 6, 13);
+    const mx = x + 9.2;
+    const mz = z + 9.2;
+    b.box(ivory, mx, y + 2, mz, 3, 8, 3);
+    b.cylinder(ivory, mx, y + 15, mz, 20, 1.05, 0.95, 10);
+    b.cylinder(0xcfc6b2, mx, y + 19.4, mz, 0.8, 1.2, 1.8, 10);
+    b.cylinder(0x5f7077, mx, y + 27.6, mz, 5.4, 1.1, 0.05, 10);
+    b.turn(start, x, z, angle);
+    obstacles.push({ x, z, radius: 11, top: y + 14 });
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    obstacles.push({
+      x: x + 9.2 * (cos - sin),
+      z: z + 9.2 * (sin + cos),
+      radius: 1.6,
+      top: y + 30,
+    });
+  }
+
+  /** Lanes wander out from the mosque. Houses thin into farms on the surrounding land. */
+  function hamlet(id: PlaceId, arms: number, reach: number) {
+    const { x: cx, z: cz } = PLACES[id];
+    const b = createBatch();
+    const first = random() * Math.PI;
+    const lanes: Site[][] = [];
+    for (let arm = 0; arm < arms; arm++) {
+      let angle = first + ((arm + random() * 0.4) * Math.PI * 2) / arms;
+      const length = reach * (0.65 + random() * 0.5);
+      let x = cx;
+      let z = cz;
+      const lane: Site[] = [[x, z]];
+      for (let d = 0; d < length; d += 38) {
+        x += Math.cos(angle) * 38;
+        z += Math.sin(angle) * 38;
+        if (nearRunway(x, z, 130, 250) || ground(x, z) < level(x, z) + 3) break;
+        lane.push([x, z]);
+        angle += (random() - 0.5) * 0.7;
+      }
+      if (lane.length > 1) lanes.push(lane);
+    }
+    for (const lane of lanes) road(5, ...lane);
+    const built: Site[] = [];
+    const free = (x: number, z: number, gap: number) =>
+      built.every((p) => Math.hypot(p[0] - x, p[1] - z) > gap) &&
+      lanes.every((lane) => lane.every((p) => Math.hypot(p[0] - x, p[1] - z) > 11));
+    const facing = first + Math.PI / arms;
+    const mx = cx + 27 * Math.cos(facing);
+    const mz = cz + 27 * Math.sin(facing);
+    mosque(b, mx, mz, facing);
+    built.push([mx, mz], [mx, mz + 9]);
+    for (const lane of lanes) {
+      for (let i = 1; i < lane.length; i++) {
+        const [px, pz] = lane[i - 1];
+        const [qx, qz] = lane[i];
+        const angle = Math.atan2(qz - pz, qx - px);
+        for (const t of [0.28, 0.8]) {
+          for (const side of [-1, 1]) {
+            if (random() < 0.06 + (0.5 * i) / lane.length) continue;
+            const offset = side * (13 + random() * 6);
+            const x = px + (qx - px) * t - Math.sin(angle) * offset;
+            const z = pz + (qz - pz) * t + Math.cos(angle) * offset;
+            if (!free(x, z, 18)) continue;
+            built.push([x, z]);
+            house(b, x, z, angle + (random() - 0.5) * 0.3, 2);
+          }
+        }
+      }
+    }
+    for (let i = 0; i < 16; i++) {
+      const angle = random() * Math.PI * 2;
+      const distance = reach * 1.2 + random() * 750;
+      const x = cx + Math.cos(angle) * distance;
+      const z = cz + Math.sin(angle) * distance;
+      const slope = Math.hypot(
+        ground(x + 30, z) - ground(x - 30, z),
+        ground(x, z + 30) - ground(x, z - 30),
+      );
+      if (slope > 9 || nearRunway(x, z, 260, 1300) || isBuiltUp(x, z)) continue;
+      house(b, x, z, angle, 2);
+      if (random() > 0.4) house(b, x + 19, z + 7, angle + 1.57, 1);
+    }
+    root.add(b.mesh(PLACES[id].name, plaster));
+  }
+
   function village(cx: number, cz: number, blocks: number, lots: number) {
-    const b = batch();
-    const town = blocks > 1;
+    const b = createBatch();
     const span = (lots + 1) * 23;
-    if (town) {
+    // Streets follow the old shoreline paths instead of a surveyed grid.
+    const bend = (z: number) => 15 * Math.sin((z - cz) / 71) + 7 * Math.sin((z - cz) / 29);
+    {
       // Leave the block beside the crossroads open around the bell tower.
       const x = cx + 29,
         z = cz - 21,
@@ -492,92 +566,58 @@ export function createSettlements(data: TerrainData, daylight = { value: 1 }) {
       road(5, [cx - blocks * 58, z], [cx, z], [cx + blocks * 58, z]);
     for (let row = -blocks; row <= blocks; row++) {
       const street = cx + row * 58;
-      road(6, [street, cz - span], [street + random() * 4 - 2, cz], [street, cz + span]);
+      road(
+        6,
+        ...Array.from({ length: 13 }, (_, i): Site => {
+          const z = cz + span * (i / 6 - 1);
+          return [street + bend(z), z];
+        }),
+      );
       for (let i = -lots; i <= lots; i++) {
         if (!i) continue;
         for (const side of [-1, 1]) {
-          if (town && i === -1 && row * 2 + side === 1) continue;
-          if (random() < (town ? 0.08 : 0.19) + (0.2 * Math.abs(i)) / lots) continue;
-          const x = street + side * (13 + random() * 4);
+          if (i === -1 && row * 2 + side === 1) continue;
+          if (random() < 0.08 + (0.2 * Math.abs(i)) / lots) continue;
           const z = cz + i * 23 + random() * 4 - 2;
-          const y = ground(x, z);
-          if (y < sample(data.water, x, z) + 2) continue;
-          const w = 9 + random() * 7,
-            d = 9 + random() * 6;
-          const floors = 1 + Math.floor(random() * (town ? 4 : 2));
-          const h = floors * 3.2 + 0.7;
-          const west = x - w / 2,
-            north = z - d / 2,
-            south = z + d / 2;
-          b.face(
-            0x3d422b,
-            lot(west - 1, north - 1),
-            lot(west - 1, south + 1),
-            lot(west + w + 1, south + 1),
-            lot(west + w + 1, north - 1),
-          );
-          b.box(
-            walls[Math.floor(random() * walls.length)],
-            x,
-            y + h / 2 - 1.5,
-            z,
-            w,
-            h + 3,
-            d,
-            floors,
-          );
-          b.roof(
-            tiles[Math.floor(random() * tiles.length)],
-            x,
-            y + h,
-            z,
-            w + 0.9,
-            d + 0.9,
-            d * 0.22,
-          );
-          if (random() > 0.55) b.box(0xb99c7e, x + w * 0.31, y + h + 1.6, z + 1, 0.87, 3.8, 0.79);
-          if (random() > 0.53) {
-            const tx = x + side * 10.2,
-              tz = z + random() * 14 - 7;
-            const half = 3 + random() * 4;
-            const width = half > 4.5 ? 1.7 : 2.7;
-            b.solid(
-              cypress,
-              half > 4.5 ? 0x374d2f : 0x637033,
-              tx,
-              ground(tx, tz) + half - 0.2,
-              tz,
-              width,
-              half,
-              width * 0.9,
-            );
-          }
-          obstacles.push({ x, z, top: y + h + d * 0.22, radius: Math.hypot(w, d) / 2 });
+          const x = street + bend(z) + side * (13 + random() * 4);
+          house(b, x, z, 0, 4);
         }
       }
     }
-    root.add(b.mesh(town ? 'Coastal town' : 'Village', plaster));
+    root.add(b.mesh('Coastal town', plaster));
   }
   village(850, -1960, 3, 8);
-  village(480, -420, 1, 4);
-  village(3400, 2600, 1, 5);
-  village(7300, 2750, 1, 4);
-  village(-9450, 7300, 1, 4);
-  village(10200, -3100, 1, 4);
-  root.add(
-    roads.mesh(
-      'Roads',
-      new MeshLambertMaterial({
-        vertexColors: true,
-        polygonOffset: true,
-        polygonOffsetFactor: -1,
-        polygonOffsetUnits: -1,
-      }),
-      false,
-    ),
-  );
+  for (const id of Object.keys(PLACES) as PlaceId[]) {
+    if (id !== 'akcaliman') hamlet(id, id === 'doganbey' || id === 'ovacik' ? 6 : 4, 190);
+  }
+  root.add(roads.mesh('Roads', roadMaterial, false));
 
-  const beacon = batch();
+  // The mountain road climbs to the plateau in bends. Both plain roads bridge the river.
+  const route = createRouter(data);
+  const links: [PlaceId, PlaceId][] = [
+    ['yenikoy', 'koprubasi'],
+    ['koprubasi', 'camlik'],
+    ['ovacik', 'degirmendere'],
+    ['koprubasi', 'ovacik'],
+    ['camlik', 'baglica'],
+    ['baglica', 'degirmendere'],
+    ['camlik', 'guneykoy'],
+    ['guneykoy', 'taslica'],
+    ['golbasi', 'mersindere'],
+    ['mersindere', 'yayla'],
+    ['mersindere', 'doganbey'],
+  ];
+  for (const [start, end] of links) {
+    const a = PLACES[start];
+    const b = PLACES[end];
+    const line = route([a.x, a.z], [b.x, b.z]);
+    if (!line.length) continue;
+    const strip = createBatch();
+    pave(strip, 7, line);
+    root.add(strip.mesh(`Road ${a.name} – ${b.name}`, roadMaterial, false));
+  }
+
+  const beacon = createBatch();
   const x = -268,
     z = -1625,
     y = ground(x, z);
@@ -620,6 +660,9 @@ export function createSettlements(data: TerrainData, daylight = { value: 1 }) {
   obstacles.push({ x: x + 16, z: z + 7, radius: 8.4, top: yard + 7 });
   obstacles.push({ x, z, radius: 5.5, top: y + 39.2 });
   root.add(beacon.mesh('Lighthouse', material));
+  const landmarks = createLandmarks(data, material);
+  root.add(landmarks.root);
+  obstacles.push(...landmarks.obstacles);
   for (const o of obstacles) reserve(o.x, o.z, o.radius + 3);
-  return { root, obstacles, isBuiltUp, updateWindsocks };
+  return { root, obstacles, isBuiltUp, updateWindsocks, animate: landmarks.animate };
 }

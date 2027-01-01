@@ -152,6 +152,7 @@ export function createFlightScene(scene: Scene, maxAnisotropy: number, data: Wor
   start = performance.now();
   const forests = createForests(data, data.biomes, settlements.isBuiltUp, uniforms);
   forests.update(WORLD_RUNWAYS[0].center, false);
+  environment.treeStrike = forests.strike;
   timings.forests = performance.now() - start;
   start = performance.now();
   const wet = { value: false };
@@ -199,6 +200,7 @@ export function createFlightScene(scene: Scene, maxAnisotropy: number, data: Wor
       water.update(camera.position, dt, eco);
       lastAltitude = position.y;
       settlements.updateWindsocks(position, weather.wind);
+      settlements.animate(dt, weather.wind);
       time.update(dt, weather.preset, position.y);
       clouds.update(dt, weather.preset);
     },

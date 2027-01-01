@@ -224,9 +224,15 @@ export function createWater(
         vec3 water=mix(vec3(.003,.044,.089),vec3(.014,.245,.234),shallows);
         water+=vec3(.002,.028,.030)*max(0.,crest+.35*swell.g);
       #else
-        vec3 water=mix(vec3(.006,.058,.111),vec3(.024,.27,.24),shallows);
+        // Silt keeps the shallow river olive. Only the deep lake turns blue.
+        vec3 water=mix(vec3(.006,.058,.098),vec3(.031,.088,.058),shallows);
       #endif
-      water=mix(water,vec3(.19,.37,.26),1.-smoothstep(0.,4.,depth));
+      #ifdef OCEAN
+        const vec3 bed=vec3(.19,.37,.26);
+      #else
+        const vec3 bed=vec3(.095,.125,.066);
+      #endif
+      water=mix(water,bed,1.-smoothstep(0.,4.,depth));
       water *= skylight*(1.+.32*swell.g+.2*ripple.g+.25*wave.z)*shade;
       vec3 sky=mix(horizonTint*1.28,vec3(.095,.27,.54)*skylight,smoothstep(.0,.65,reflected.y));
       #ifdef OCEAN

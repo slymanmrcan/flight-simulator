@@ -1,9 +1,10 @@
 import { fleet, type AircraftId } from '@/aircraft/fleet';
 import type { FlightControls } from '@/controls/FlightControls';
-import type { FlightState } from '@/physics/FlightDynamics';
+import type { CrashReason, FlightState } from '@/physics/FlightDynamics';
 import type { createDaylight } from '@/environment/Daylight';
 import { gates, turnHint, type Slalom } from '@/environment/Slalom';
 import { WEATHER, type WeatherId } from '@/environment/Weather';
+import { describePlace } from '@/terrain/places';
 import { clamp, MPS_TO_FPM, MPS_TO_KT, M_TO_FT, RAD2DEG, type Vec3 } from '@/utils/math';
 
 const compassPoints = ['K', 'KD', 'D', 'GD', 'G', 'GB', 'B', 'KB'];
@@ -108,6 +109,7 @@ const template = `
   <div class="heading">
     <div class="compass"><div id="tape"></div></div>
     <b id="hdg">000°</b>
+    <div id="place"></div>
   </div>
   <div id="wind" hidden>${wind}<span>Rüzgâr</span><b id="wind-reading"></b></div>
   <div class="tools">
@@ -143,6 +145,7 @@ const template = `
         <h2 id="panel-title"></h2>
         <span id="offline" role="status" hidden></span>
       </header>
+      <p id="crash-reason" hidden></p>
       <div id="flight-settings" hidden>
         <button id="power-mode" data-action="power" role="switch" aria-checked="false" aria-label="Tasarruf modu">
           <span>Tasarruf modu</span>
@@ -219,6 +222,14 @@ export type HudAction =
   | 'bay'
   | 'valley'
   | 'ridge';
+const crashReasons: Record<CrashReason, string> = {
+  ground:
+    'Yere çok sert veya ters açıyla çarptın. İnişte gazı kes, alçalmayı yere yakınken yumuşat.',
+  water: 'Suya çarptın. Bu uçaklar suya inemez.',
+  obstacle: 'Kanat bir ağaca, binaya veya yamaca çarptı. Alçak uçarken daha fazla mesafe bırak.',
+  overload: 'Uçak aşırı G yükünden dağıldı. Yüksek hızda kumandayı yumuşak kullan.',
+  overspeed: 'Uçak aşırı hızdan dağıldı. “AŞIRI HIZ” uyarısında gazı kes ve burnu yavaşça kaldır.',
+};
 export type Panel = 'pause' | 'help' | 'crash' | null;
 
 export class FlightHud {
@@ -230,6 +241,7 @@ export class FlightHud {
   private readonly portions = { ias: -1, alt: -1 };
   private flew = false;
   private rotateKt = 55;
+  private vneKt: number = fleet.c172.vneKt;
   selectedAircraft: AircraftId = 'c172';
 
   constructor(
@@ -356,12 +368,20 @@ export class FlightHud {
     (this.fields['solar-time'] as HTMLInputElement).value = String(Math.floor(minutes));
   }
 
-  panel(which: Panel, engineRunning: boolean, minutes: number, fps: number, active: AircraftId) {
+  panel(
+    which: Panel,
+    engineRunning: boolean,
+    minutes: number,
+    fps: number,
+    active: AircraftId,
+    reason: CrashReason | null = null,
+  ) {
     const plane = fleet[active];
     this.text('aircraft-name', plane.name);
     this.text('registration', plane.registration);
     this.text('current-plane', plane.name);
     this.rotateKt = plane.rotateKt;
+    this.vneKt = plane.vneKt;
     this.text('guide-speed', this.rotateKt);
     this.text('mobile-speed', this.rotateKt);
     const veil = this.root.querySelector<HTMLElement>('.veil')!;
@@ -371,6 +391,8 @@ export class FlightHud {
     this.root.querySelector<HTMLElement>('.course-row')!.inert = !!which;
     if (which) {
       this.root.classList.remove('clean');
+      this.fields['crash-reason'].hidden = which !== 'crash' || !reason;
+      if (reason) this.text('crash-reason', crashReasons[reason]);
       this.fields['panel-title'].textContent = {
         pause: 'Uçuş duraklatıldı',
         help: 'Kontroller',
@@ -476,6 +498,7 @@ export class FlightHud {
     this.heading(Math.round(((s.heading * RAD2DEG + 360) % 360) * 20) / 20);
     this.dial('ias', kt, clamp(kt / 160, 0, 1));
     this.dial('alt', altitude, (altitude % 1000) / 1000);
+    this.text('place', describePlace(s.position.x, s.position.z));
     this.text('vs', vs > 0 ? '+' + vs : vs);
     this.text('throttle', Math.round(s.throttle * 100));
     this.fields.power.style.transform = `scaleX(${s.throttle})`;
@@ -498,6 +521,7 @@ export class FlightHud {
 
     let cue = '';
     if (s.stalling) cue = 'STALL · Burnu indir';
+    else if (kt > this.vneKt) cue = 'AŞIRI HIZ · Gazı kes, burnu yavaşça kaldır';
     else if (!s.engineRunning)
       cue = this.touch
         ? 'Motor durdu · Menüden çalıştır'

@@ -158,7 +158,14 @@ async function bootstrap() {
     const pad = hud.root.querySelector<HTMLElement>('.touch-pad');
     if (pad) pad.inert = !!panel;
     sim.setPaused(!ready || panel !== null);
-    hud.panel(panel, controls.engineRunning, world.time.minutes, debug.recentFps, active);
+    hud.panel(
+      panel,
+      controls.engineRunning,
+      world.time.minutes,
+      debug.recentFps,
+      active,
+      sim.getPhysicsState().crashReason,
+    );
     syncRendering();
   }
 

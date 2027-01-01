@@ -6,6 +6,7 @@ import {
   createEmptyFlightState,
   FLAT_CALM_ENVIRONMENT,
   type ControlInputs,
+  type CrashReason,
   type EnvironmentQuery,
   type FlightDynamics,
   type FlightInitState,
@@ -30,6 +31,11 @@ const HARD_LANDING_SINK_MPS = 3.0;
 const CRASH_MIN_CG_CLEARANCE_M = 0.45;
 const CRASH_MAX_GROUND_BANK_RAD = 72 * DEG2RAD;
 const CRASH_MAX_GROUND_PITCH_RAD = 55 * DEG2RAD;
+
+// Nothing on the map stands taller than this above the ground beneath the aircraft.
+const OBSTACLE_MAX_AGL_M = 110;
+// Brushing a hedge while taxiing is not a crash.
+const STRIKE_MIN_SPEED_MPS = 12;
 
 const BASE_ROLLING_FRICTION = 0.024;
 const BASE_STATIC_FRICTION = 0.8;
@@ -70,6 +76,8 @@ export class JsbsimFlightDynamics implements FlightDynamics {
   private engineRunningCmd = true;
   private lastSurface: SurfaceType = 'asphalt';
   private initializedOnce = false;
+  private readonly leftTip = { x: 0, y: 0, z: 0 };
+  private readonly rightTip = { x: 0, y: 0, z: 0 };
 
   constructor(sdk: JSBSimSdk, options: JsbsimFlightDynamicsOptions = {}, init?: FlightInitState) {
     this.sdk = sdk;
@@ -222,6 +230,7 @@ export class JsbsimFlightDynamics implements FlightDynamics {
     }
 
     this.state.crashed = false;
+    this.state.crashReason = null;
     this.state.hardLanding = false;
     this.syncStateFromSdk(terrainHeightM, ground.surface, false);
   }
@@ -260,7 +269,7 @@ export class JsbsimFlightDynamics implements FlightDynamics {
     const lonRad = this.sdk.getPropertyValue('position/long-gc-rad');
     const altM = this.sdk.getPropertyValue('position/h-sl-meters');
     if (!Number.isFinite(latRad) || !Number.isFinite(lonRad) || !Number.isFinite(altM)) {
-      this.state.crashed = true;
+      this.crash('overload');
       return;
     }
 
@@ -275,20 +284,51 @@ export class JsbsimFlightDynamics implements FlightDynamics {
       const n = postGround.normal;
       const v = this.state.velocity;
       if (n.y < 0.999 && v.x * n.x + prevVerticalSpeed * n.y + v.z * n.z < -CRASH_MAX_SINK_MPS) {
-        this.state.crashed = true;
+        this.crash('ground');
       }
     }
+    if (this.hitsWing(env)) this.crash('obstacle');
 
     // Touchdown sink-rate classification when transitioning from airborne to wheel contact.
     if (!prevOnGround && this.state.onGround) {
       if (prevVerticalSpeed < -CRASH_MAX_SINK_MPS) {
-        this.state.crashed = true;
+        this.crash('ground');
       } else if (prevVerticalSpeed < -HARD_LANDING_SINK_MPS) {
         this.state.hardLanding = true;
       }
     } else if (!this.state.onGround && this.state.altitudeAGL > 5.0) {
       this.state.hardLanding = false;
     }
+  }
+
+  private crash(reason: CrashReason): void {
+    this.state.crashed = true;
+    this.state.crashReason ??= reason;
+  }
+
+  /** The ground query below only covers the CG. Sweep the wing through its surroundings too. */
+  private hitsWing(env: EnvironmentQuery): boolean {
+    const s = this.state;
+    if (!env.wingStrike || s.tas < STRIKE_MIN_SPEED_MPS || s.altitudeAGL > OBSTACLE_MAX_AGL_M)
+      return false;
+    const { x, y, z, w } = s.orientation;
+    const half = this.model.spanM / 2;
+    const up = this.model.tipAboveCgM;
+    // Right-wing and dorsal axes of the attitude quaternion.
+    const rx = half * (1 - 2 * (y * y + z * z));
+    const ry = half * 2 * (x * y + w * z);
+    const rz = half * 2 * (x * z - w * y);
+    const cx = s.position.x + up * 2 * (x * y - w * z);
+    const cy = s.position.y + up * (1 - 2 * (x * x + z * z));
+    const cz = s.position.z + up * 2 * (y * z + w * x);
+    const { leftTip, rightTip } = this;
+    leftTip.x = cx - rx;
+    leftTip.y = cy - ry;
+    leftTip.z = cz - rz;
+    rightTip.x = cx + rx;
+    rightTip.y = cy + ry;
+    rightTip.z = cz + rz;
+    return env.wingStrike(leftTip, rightTip);
   }
 
   getState(): Readonly<FlightState> {
@@ -503,15 +543,10 @@ export class JsbsimFlightDynamics implements FlightDynamics {
         (sdk.getPropertyValue('contact/unit[4]/WOW') > 0.5 ||
           sdk.getPropertyValue('contact/unit[5]/WOW') > 0.5);
 
-      if (
-        hitTerrain ||
-        hitWater ||
-        structuralOverload ||
-        invertedGroundImpact ||
-        highSpeedWingtipStrike
-      ) {
-        s.crashed = true;
-      }
+      if (hitWater) this.crash('water');
+      else if (hitTerrain || invertedGroundImpact || highSpeedWingtipStrike) this.crash('ground');
+      else if (structuralOverload) this.crash('overload');
+      else if (s.ias > this.model.breakupIasMps) this.crash('overspeed');
     }
   }
 }

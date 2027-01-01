@@ -2,6 +2,7 @@ import type { JSBSimSdk } from '@0x62/jsbsim-wasm';
 import engineXml from './xml/cleanroom_o360.xml?raw';
 import propellerXml from './xml/cleanroom_fp75.xml?raw';
 import aircraftXml from './xml/skyhawk172.xml?raw';
+import { FT_TO_M, KT_TO_MPS } from '@/utils/math';
 import { fleet, type AircraftId } from '../fleet';
 
 export interface JsbsimModelPackage {
@@ -10,6 +11,11 @@ export interface JsbsimModelPackage {
   readonly staticGroundCgHeightM: number;
   /** Clean wing stall onset angle of attack (rad). */
   readonly stallAoaRad: number;
+  /** Indicated airspeed (m/s) at which the airframe breaks up, 20% past never-exceed. */
+  readonly breakupIasMps: number;
+  readonly spanM: number;
+  /** Wingtip height above the CG (m). */
+  readonly tipAboveCgM: number;
   /** Max landing gear strut travel (ft) used to normalize compression into `[0, 1]`. */
   readonly maxStrutTravelFt: number;
   install(sdk: JSBSimSdk): void;
@@ -65,7 +71,7 @@ const parameters = {
 };
 
 export function aircraftModel(id: AircraftId): JsbsimModelPackage {
-  const { spanFt, areaFt2, aileronPower } = fleet[id];
+  const { spanFt, areaFt2, aileronPower, vneKt } = fleet[id];
   const values = {
     ...parameters[id],
     spanFt,
@@ -78,6 +84,10 @@ export function aircraftModel(id: AircraftId): JsbsimModelPackage {
     modelName,
     staticGroundCgHeightM: id === 'simsek' ? 1.3 : id === 'poyraz' ? 1.28 : 1.38,
     stallAoaRad: (15.5 * Math.PI) / 180,
+    breakupIasMps: vneKt * 1.2 * KT_TO_MPS,
+    spanM: spanFt * FT_TO_M,
+    // Both heights use the same structural datum, with the loaded CG near 38 in.
+    tipAboveCgM: ((parameters[id].tipHeightIn - 38) / 12) * FT_TO_M,
     maxStrutTravelFt: 0.65,
     install(sdk: JSBSimSdk): void {
       const xml = aircraftXml.replace(/{{(\w+)}}/g, (_, key: string) => {

@@ -377,7 +377,11 @@ export class FlightControls {
       -0.5,
       0.5,
     );
-    if (this.aerobatic) {
+    if (!this.aerobatic) {
+      // Asking for height the wing cannot give would hold it in the stall. Lower
+      // the nose first, including when the pilot hands over an aircraft already stalled.
+      c.pitch = clamp(Math.min(c.pitch, this.elevatorLimit(s, knots) - c.pitchTrim), -1, 1);
+    } else {
       // Limit the push back toward level at speed as well as the pullout.
       const push = -0.42 + 0.14 * turnAssist;
       const limit = Math.min(this.elevatorLimit(s, knots), 0.18 + 0.5 * Math.cos(s.roll));

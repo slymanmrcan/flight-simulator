@@ -696,3 +696,24 @@ Görev listesindeki 45 maddenin 35'i tamamlandı. İsteğe bağlı harici GLB d�
 - Pistteki **Uçak ve rota** düğmesi mevcut menüyü açıyor. Park kamerası ve dar ekran yerleşimi tekerlekleri görünür bırakacak şekilde ayarlandı. Hava durumu listesinde **R** ile Rüzgârlı dağ seçmek artık uçuşu sıfırlamıyor.
 - Tip denetimi, ESLint, değiştirilen kodun Prettier kontrolü, 124 Vitest testi ve üretim derlemesi geçti. İki işçili Playwright koşusunda bir Three.js geliştirme isteği iptal edildi ve 24/25 test geçti. Geliştirme ve ZIP sürümlerinde altışar temiz açılışta hata tekrarlanmadı. `npm run test:e2e -- --workers=1` ile 25/25 test geçti.
 - Kaynak haritaları üretim çıktısından çıkarıldı. 932.785 baytlık yerel ZIP açılıp 18 dosya derleme çıktısıyla karşılaştırıldı. Kök adreste üretim konsolu temizdi. ZIP içeriği `/oyun/` altından sunuldu ve çevrimdışı 17 dosyalık önbellek doğrulandı. Dokunmatik Chromium emülasyonunda Toros ST kalkışı 31 ft'ten 90 ft'e ulaştı. Fiziksel telefonda veya herkese açık bir sunucuda test yapılmadı.
+
+## 2027-01-01 — Uçuş açıkları ve daha gerçekçi harita
+
+### Uçuş
+
+- Yardımlı modda C172, Poyraz S ve Toros ST yüksek irtifada tırmanış istenince stall'da kalıyordu. C172 4.500 m'den başlayan 60 saniyelik denemenin 43 saniyesini stall'da geçirdi ve 17 m/sn ile alçaldı. Yardımcı artık hücum açısını sınırlıyor ve önce burnu indiriyor. İrtifa, gaz, flap, hız ve kumanda birleşimlerinden oluşan, uçak başına 240 ve toplam 960 denemede bir saniyeyi aşan stall veya kaza olmadı. Gerçekçi modda stall'a giren uçak T ile 1,7–3,2 saniyede toparladı.
+- Hız sınırı yoktu. C172 dalışta 242 kt'ye çıkıyordu. Her uçağa aşılmaması gereken hız, gösterge uyarısı ve bu hızın %20 üzerinde yapısal hasar eklendi.
+- Çarpışma yalnız ağırlık merkezinde ölçülüyordu. Kanat açıklığı artık yamaç, bina ve ekranda çizilen ağaçlarla karşılaştırılıyor. 12 m/sn altındaki yer hareketinde bu kontrol kapalı.
+- Kaza ekranı nedeni gösteriyor.
+
+### Harita
+
+- Orman dağılımındaki tekrar eden çapraz şeritler giderildi, dağ eteklerindeki elips sınırlar kırıldı. Nehir yaklaşık 210 m'den 120 m'ye daraltıldı. Turkuaz su ve kumsal yerine daha koyu su ve ağaçlı kıyı var.
+- Yerleşim sayısı 6'dan 18'e çıktı. Köyler cami çevresinden dağılan eğri sokaklar ve çevredeki çiftlik evlerinden oluşuyor. Anakaradaki köyleri bağlayan yeni yollar eğimi gözeten bir en kısa yol aramasıyla üretiliyor ve nehirden köprüyle geçiyor.
+- Akçalıman'a dalgakıran, iki iskele ve bağlı tekneler, denize altı gezen tekne, sırtlara 16 rüzgâr türbini eklendi. Pusulanın altında en yakın yerin adı, uzaklığı ve yönü yazıyor.
+
+### Doğrulama
+
+Tip denetimi, ESLint, Prettier, üretim derlemesi, 137 Vitest ve `--workers=1` ile 25 Chromium testi geçti. Eski ve yeni sürüm aynı makinede `node scripts/terrain-bench.mjs --gpu` ile ölçüldü. Dengeli uçuş görünümleri 60, tasarruf görünümleri 30 FPS'te kaldı. Ortanca GPU süresi kıyıda 3,33 → 3,75 ms, ormanda 3,92 → 3,90 ms, tasarrufta 1,78 → 1,67 ms. Yerleşimlerin yükleme süresi 15 → 57 ms. Çevrimdışı paket gzip ile 934.585 bayt. Fiziksel telefonda ölçüm yapılmadı.
+
+**Sınırlar** — Türbin kulelerinde çarpışma var, dönen kanatlarda yok. Köprülerin altından geçilemez.

@@ -8,7 +8,7 @@
 | **Sıradaki adım** | **4.5** Kamera seçenekleri, görüş açısı ve yakınlaştırma |
 | **Bekleyen (kullanıcı)** | 4.5'e geçiş için onay. Hazır GLB isteğe bağlı. |
 | **Çalıştırma ve yayınlama** | [Statik yayın, Docker Compose ve Vite komutları](README.md) |
-| **Son güncelleme** | 2026-12-29 |
+| **Son güncelleme** | 2027-01-01 |
 
 **Nasıl devam edilir:** Yeni oturumda "kaldığımız yerden devam" demen yeterli → bu tablo okunur, sıradaki adım yapılır, test edilir, tablo + `DEVELOPMENT_LOG.md` güncellenir, onayın beklenir.
 

@@ -18,6 +18,7 @@ import {
 import { WORLD_RUNWAYS } from '@/airports/WorldRunways';
 import type { SkyUniforms } from '@/environment/Daylight';
 import { Biome, HALF, sample, STEP, STRIDE, type TerrainData } from '@/terrain/terrainData';
+import { wingHeightNear } from '@/terrain/TerrainEnvironment';
 import type { Vec3 } from '@/utils/math';
 
 const TILE = 20 * STEP;
@@ -253,6 +254,8 @@ export function createForests(
   const material = forestMaterial(light);
   const materials = [material, contactMaterial(light, material.uniforms.trees.value)];
   const side = 2 * RADIUS + 1;
+  const wrap = (v: number) => ((v % side) + side) % side;
+  const tileIndex = (x: number, z: number) => wrap(x) + wrap(z) * side;
   const tiles = Array.from({ length: side * side }, () => {
     const geometry = new InstancedBufferGeometry();
     const positions = [];
@@ -332,8 +335,40 @@ export function createForests(
     }
   }
 
+  // Only trees in the current draw range count, so the thinned eco forest never
+  // hides an obstacle. A wing touches solid crown well inside the leafy outline.
+  function strike(left: Readonly<Vec3>, right: Readonly<Vec3>): boolean {
+    const low = Math.min(left.y, right.y);
+    const x = (left.x + right.x) / 2;
+    const z = (left.z + right.z) / 2;
+    // Crowns overhang the tile that planted them.
+    const [x0, x1, z0, z1] = [x - MARGIN, x + MARGIN, z - MARGIN, z + MARGIN].map((v) =>
+      Math.floor(v / TILE),
+    );
+    for (let j = z0; j <= z1; j++) {
+      for (let i = x0; i <= x1; i++) {
+        const tile = tiles[tileIndex(i, j)];
+        if (tile.x !== i || tile.z !== j || !tile.mesh.visible || low > tile.high) continue;
+        const stems = tile.trees.array;
+        for (let k = 0; k < tile.mesh.geometry.instanceCount * 4; k += 4) {
+          const h = Math.abs(stems[k + 3]);
+          const y = wingHeightNear(left, right, stems[k], stems[k + 2], 0.27 * h);
+          if (y === null) continue;
+          const level = (y - stems[k + 1]) / h;
+          if (level > 0.88) continue;
+          // Conifers taper to the tip. Broadleaf trees are bare at the trunk.
+          const pine = stems[k + 3] < 0;
+          const radius = pine ? 0.22 * h * (1 - level) : level < 0.25 ? 0.5 : 0.27 * h;
+          if (wingHeightNear(left, right, stems[k], stems[k + 2], radius) !== null) return true;
+        }
+      }
+    }
+    return false;
+  }
+
   return {
     root,
+    strike,
     update(position: Readonly<Vec3>, eco: boolean) {
       const range = eco ? 1950 : 3050;
       material.uniforms.range.value = range;
@@ -341,7 +376,7 @@ export function createForests(
       const cz = Math.floor(position.z / TILE);
       for (let z = cz - RADIUS; z <= cz + RADIUS; z++) {
         for (let x = cx - RADIUS; x <= cx + RADIUS; x++) {
-          const tile = tiles[(((x % side) + side) % side) + (((z % side) + side) % side) * side];
+          const tile = tiles[tileIndex(x, z)];
           const { mesh } = tile;
           mesh.visible = false;
           if (

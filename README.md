@@ -71,6 +71,16 @@ Oyun Yardımlı modda açılır. **W** ile tam gaz ver. Hava hızı **55 kt** ol
 
 Gerçekçi modda oyun pervane torkunun büyük kısmını gaz ve hıza bağlı küçük bir kanatçık hareketiyle dengeler. İrtifayı ve yönü sen tutarsın. **←** veya **→** tuşunu bırakınca kanatlar kendiliğinden düzlenmez. Dönüşten çıkmak için ters yöne kısa bas. Tuşu basılı tutarsan kumanda tam sapmaya kadar gider.
 
+## Sınırları bil
+
+Gösterge **AŞIRI HIZ** uyarısı verirse gazı kes ve burnu yavaşça kaldır. Uyarı hızını %20 aşan uçak dağılır. Uyarı C172'de 163, Poyraz S'de 175, Toros ST'de 155, Şimşek X'te 220 kt üzerinde çıkar.
+
+Kanat ağaca, binaya veya yamaca değerse uçuş biter. Kaza ekranı nedeni açıklar. Gerçekçi modda stall'a girip toparlayamazsan **T** ile Yardımlı moda geç. Yardımcı önce burnu indirir, yeterli irtifa varsa uçağı düzeltir.
+
+## Haritada yolunu bul
+
+Pusulanın altında en yakın köyün adı, uzaklığı ve yönü yazar. Köyleri bağlayan yolları izleyerek gezebilirsin. Akçalıman limanından kıyı boyunca güneye inip Köprübaşı'nda nehri geçebilir veya Gölbaşı'ndan Mersindere üzerinden Yaylaköy'e çıkan virajlı yolu takip edebilirsin. Yer adları ve harita kurgudur.
+
 ## Hava durumunu değiştir
 
 **P → Hava durumu** menüsünden bir seçenek belirle. Telefonda sağ üstteki duraklatma düğmesini kullan. **Devam et** ile bulunduğun yerden uçabilir veya yeni bir başlangıç noktası seçebilirsin. Uçak değiştirince ve piste dönünce seçimin korunur. Sayfa yenilendiğinde sakin, parçalı bulutlu havada başlarsın.
