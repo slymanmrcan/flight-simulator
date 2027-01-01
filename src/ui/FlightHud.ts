@@ -1,4 +1,5 @@
 import { fleet, type AircraftId } from '@/aircraft/fleet';
+import { FOV, VIEWS, type CameraView } from '@/camera/ChaseCamera';
 import type { FlightControls } from '@/controls/FlightControls';
 import type { CrashReason, FlightState } from '@/physics/FlightDynamics';
 import type { createDaylight } from '@/environment/Daylight';
@@ -31,8 +32,9 @@ const shortcuts = [
   ['K', 'Sesi aç / kapat'],
   ['T', 'Uçuş modunu değiştir'],
   [', / .', 'Trim azalt / artır (gerçekçi)'],
-  ['C', 'Kokpit / yakın takip / takip'],
-  ['Fare', 'Sürükle / tekerlekle yakınlaş / çift tıkla kokpiti ortala'],
+  ['C / ⇧ C', 'Sonraki / önceki kamera'],
+  ['Z / X', 'Yakınlaş / uzaklaş'],
+  ['Fare', 'Sürükle / tekerlekle yakınlaş / çift tıkla ortala'],
   ['R', 'Piste dön'],
   ['P', 'Uçak seç / duraklat'],
   ['U', 'Göstergeleri gizle / göster'],
@@ -98,6 +100,10 @@ const weatherOptions = Object.entries(WEATHER)
   )
   .join('');
 
+const viewOptions = Object.entries(VIEWS)
+  .map(([id, { label }]) => `<option value="${id}">${label}</option>`)
+  .join('');
+
 const template = `
   <div class="brand">
     <svg viewBox="0 0 44 36" width="43" height="36" aria-hidden="true">
@@ -119,6 +125,7 @@ const template = `
     <button id="sound-toggle" data-action="sound" aria-label="Uçuş sesi"></button>
     <button data-action="pause" title="Duraklat (P)" aria-label="Duraklat">${pause}</button>
   </div>
+  <div id="view-name" role="status"></div>
   ${dial('ias', 'Hava hızı', 'KT', 'IAS')}
   ${dial('alt', 'İrtifa', 'FT', 'VS <b id="vs">0</b> FT/DK')}
   <div class="readouts">
@@ -171,6 +178,12 @@ const template = `
           <label for="sound-volume">Ses <output id="sound-level" for="sound-volume"></output></label>
           <input id="sound-volume" type="range" min="0" max="100" step="1">
         </div>
+        <div id="camera-settings" hidden>
+          <label for="camera-view">Kamera</label>
+          <select id="camera-view">${viewOptions}</select>
+          <label for="fov">Görüş açısı <output id="fov-value" for="fov">${FOV.initial}°</output></label>
+          <input id="fov" type="range" min="${FOV.min}" max="${FOV.max}" step="1" value="${FOV.initial}">
+        </div>
       </div>
       <div id="departures">
         <h3>Yeni uçuş <span id="aircraft-hint" role="status"></span></h3>
@@ -193,7 +206,7 @@ const template = `
       <div id="mobile-guide" hidden>
         <p>Sol kolu yukarı kaydırıp tam gaz ver. <span id="mobile-speed">55</span> kt’de sağ kolu uçak yükselene kadar aşağı çek, sonra bırak. Düz uçuş için gazı %75’e indir. Hızlı alçalmak için gazı azalt ve sağ kolu yukarı it. Yere yaklaşırken kolu bırak.</p>
         <p>Sağa veya sola sürükleyerek yerde yön ver, havada yatış yap. Hız ve irtifa kazanınca daha dar dönüş için kolu yana yatırıp hafifçe aşağı çek. F+ ve F− ile flapları ayarla. İnişte gazı kes ve Fren’e basılı tut.</p>
-        <p>Manzarayı sürükleyerek etrafa bak. Kamera simgesiyle kokpit, yakın takip ve normal takip arasında geçiş yap.</p>
+        <p>Manzarayı sürükleyerek etrafa bak, iki parmakla yakınlaş. Kamera simgesiyle takip, kokpit, yakın takip, kanat ve serbest kamera arasında geçiş yap.</p>
       </div>
       <div class="actions">
         <button data-action="resume">${play}Devam et</button>
@@ -315,6 +328,26 @@ export class FlightHud {
     slider.oninput = () => onChange(slider.valueAsNumber);
   }
 
+  bindCamera(onView: (view: CameraView) => void, onFov: (degrees: number) => void) {
+    const select = this.fields['camera-view'] as HTMLSelectElement;
+    const slider = this.fields.fov as HTMLInputElement;
+    select.onchange = () => onView(select.value as CameraView);
+    slider.oninput = () => {
+      this.text('fov-value', slider.value + '°');
+      onFov(slider.valueAsNumber);
+    };
+  }
+
+  setView(view: CameraView, announce: boolean) {
+    this.root.classList.toggle('cockpit', view === 'cockpit');
+    (this.fields['camera-view'] as HTMLSelectElement).value = view;
+    if (!announce) return;
+    const name = this.fields['view-name'];
+    this.text('view-name', VIEWS[view].label);
+    name.getAnimations().forEach((animation) => animation.cancel());
+    name.animate([{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], 1600);
+  }
+
   bindWeather(onChange: (id: WeatherId) => void) {
     const select = this.fields.weather as HTMLSelectElement;
     select.onchange = () => onChange(select.value as WeatherId);
@@ -406,6 +439,7 @@ export class FlightHud {
       this.fields.ignition.hidden = !this.touch || which !== 'pause';
       this.fields['sun-settings'].hidden = which !== 'pause';
       this.fields['sound-settings'].hidden = which !== 'pause';
+      this.fields['camera-settings'].hidden = which !== 'pause';
       if (which === 'pause') {
         this.selectAircraft(active);
         this.showTime(minutes);

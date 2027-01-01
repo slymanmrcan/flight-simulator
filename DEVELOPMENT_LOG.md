@@ -717,3 +717,17 @@ Görev listesindeki 45 maddenin 35'i tamamlandı. İsteğe bağlı harici GLB d�
 Tip denetimi, ESLint, Prettier, üretim derlemesi, 137 Vitest ve `--workers=1` ile 25 Chromium testi geçti. Eski ve yeni sürüm aynı makinede `node scripts/terrain-bench.mjs --gpu` ile ölçüldü. Dengeli uçuş görünümleri 60, tasarruf görünümleri 30 FPS'te kaldı. Ortanca GPU süresi kıyıda 3,33 → 3,75 ms, ormanda 3,92 → 3,90 ms, tasarrufta 1,78 → 1,67 ms. Yerleşimlerin yükleme süresi 15 → 57 ms. Çevrimdışı paket gzip ile 934.585 bayt. Fiziksel telefonda ölçüm yapılmadı.
 
 **Sınırlar** — Türbin kulelerinde çarpışma var, dönen kanatlarda yok. Köprülerin altından geçilemez.
+
+## 2027-01-01 — 4.5 Kamera seçenekleri, yakınlaştırma ve görüş açısı
+
+- Takip, kokpit ve yakın takibe kanat ve serbest kamera eklendi. Kanat kamerası her uçağın kanat açıklığına ve uç yüksekliğine göre yerleşir, gövdeyle birlikte döner. Serbest kamera dünya yönünü ve düz ufku korur, 9–117 m arasında uzaklaşır.
+- **C** ileri, **Shift + C** geri geçer. Menüde kamera listesi var. Kamera değişince adı kısa süre ekranda görünür. Piste dönüş artık seçilen kamerayı korur. Önceden yakın takip normal takibe dönüyordu.
+- **Z / X**, tekerlek ve iki parmakla yakınlaştırma aynı sınırları kullanır. İki parmak hareketi bakışı çevirmez. Çift tıklama artık her kamerada bakışı ve yakınlığı sıfırlar.
+- Görüş açısı 36–66° arasında ayarlanır, kokpit ve kanat kamerası değişimin yarısını uygular. Duraklatılmış uçuş menüden yeniden çizilir.
+- Telefon menüsünün sıkışık yerleşimi 370 yerine 400 piksele kadar geçerli. 750×342, 844×390 ve 667×375 ekranlarda menü kaydırmadan sığdı.
+
+**Doğrulama** — Tip denetimi, ESLint, Prettier, üretim derlemesi, 142 Vitest ve `--workers=1` ile 26 Chromium testi geçti. Masaüstünde kıyı rotasında beş kamera da 60 FPS'te kaldı. Dört uçağın kanat görüntüsü incelendi. Çevrimdışı paket gzip ile yaklaşık 936 kB.
+
+**Sınırlar** — Serbest kamera zeminin altına inmez ama araya giren tepe, ağaç veya binanın içinden geçebilir. Görüş açısı sayfa yenilenince sıfırlanır. İki parmak hareketi birim testinde sınandı, fiziksel telefonda denenmedi.
+
+**Sıradaki** — 4.6 Mini harita ve tam harita.

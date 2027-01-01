@@ -101,9 +101,27 @@ Uçuş başladıktan sonra bir tuşa bas veya ekrana dokun. **K** ya da sağ üs
 
 Marşı duymak için pistte **I** ile motoru durdur, pervane durunca tekrar **I** tuşuna bas. **W** ile gaz verirken motor ve pervane hızlanır. **C** ile kokpite geçince dış sesler boğuklaşır. Havada motoru kessen de rüzgâr ve hava akımıyla dönmeye devam eden pervaneyi duyabilirsin. Stall uyarısı uçuş modelindeki stall durumunu izler.
 
+## Kamerayı değiştir
+
+**C** sıradaki, **Shift + C** önceki kameraya geçer. Telefonda kamera düğmesini kullan. Menüdeki **P → Kamera** listesinden doğrudan da seçebilirsin.
+
+| Kamera | Ne gösterir |
+|---|---|
+| Takip | Uçağı arkadan izler |
+| Kokpit | Pilotun gözünden bakar |
+| Yakın takip | Uçağı daha yakından izler |
+| Kanat | Sol kanat ucundan gövdeye ve ileriye bakar, uçakla birlikte yatar |
+| Serbest | Uçak dönse de baktığı yön değişmez, ufuk düz kalır |
+
+- **Etrafa bak:** Görüntüyü sürükle. Çift tıklayınca bakış ve yakınlık başlangıca döner.
+- **Yakınlaş ve uzaklaş:** **Z** ve **X** tuşlarını basılı tut, fare tekerleğini çevir veya telefonda iki parmağını kullan. En uzağa serbest kamera gider, yaklaşık 115 m.
+- **Görüş açısını ayarla:** **P → Görüş açısı** kaydırıcısını sürüklerken sonucu uçuş görüntüsünde görürsün. Kokpit ve kanat kamerası değişimin yarısını uygular. Sayfa yenilenince 46° değerine döner.
+
+**R** seçtiğin kamerayı korur ve bakışı ortalar.
+
 ## Kokpitten uç
 
-Takip kamerasındayken **C** tuşuna veya telefondaki kamera düğmesine bir kez bas. Sonraki iki basışta sırasıyla yakın takibe ve normal takibe geçersin. Kokpitte sürükleyerek yan camlara ve alt panele bakabilir, fare tekerleğiyle göstergelere yaklaşabilirsin. Uçuş sırasında ileri bakmak için görüntüye çift tıkla. **U** ekran yazılarını gizler. **R** kokpitten çıkmadan uçağı piste döndürür ve bakışı ortalar.
+Takip kamerasındayken **C** tuşuna veya telefondaki kamera düğmesine bir kez bas. Kokpitte sürükleyerek yan camlara ve alt panele bakabilir, yakınlaşarak göstergeleri okuyabilirsin. **U** ekran yazılarını gizler.
 
 **P → Kıyı turu** ile başla. İleri bakarken üst sırada soldan sağa hava hızını, yapay ufku ve altimetreyi görebilirsin. Görüntüyü aşağı sürükleyerek alt sıradaki dönüş, yön ve dikey hız göstergelerine bak. Motor devrini ve yakıtı görmek için sağa bak. Ortadaki ekranda gaz ve flap değerlerini de okuyabilirsin. Gece aydınlatmasını görmek için menüden saati 22.30'a getir.
 

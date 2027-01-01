@@ -1075,6 +1075,11 @@ kbd {
   font-size: 12px;
   padding: 5px 9px;
 }
+.touch #view-name {
+  top: calc(var(--top) + 84px);
+  font-size: 13px;
+  padding: 5px 11px;
+}
 .touch-pad > * {
   position: absolute;
   bottom: var(--bottom);
@@ -1237,6 +1242,22 @@ kbd {
 #sound-settings {
   flex: 1 1 145px;
 }
+#camera-settings {
+  flex: 1 1 100%;
+}
+#view-name {
+  position: absolute;
+  top: 24%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  background: #101e2cca;
+  opacity: 0;
+  pointer-events: none;
+}
 .settings > div:not([hidden]) {
   display: flex;
   min-width: 0;
@@ -1261,7 +1282,8 @@ kbd {
   margin: 0;
   accent-color: var(--accent);
 }
-#sun-speed {
+#sun-speed,
+#camera-view {
   background: #192f42;
   color: white;
   border: 1px solid #ffffff38;
@@ -1269,20 +1291,20 @@ kbd {
   font: inherit;
   padding: 8px;
 }
-.veil:has(#solar-time:active) {
+.veil:has(#solar-time:active, #fov:active) {
   background: transparent;
   backdrop-filter: none;
 }
-.veil:has(#solar-time:active) section {
+.veil:has(#solar-time:active, #fov:active) section {
   background: transparent;
   box-shadow: none;
   border-color: transparent;
 }
-.veil:has(#solar-time:active) section > :not(.settings),
-.veil:has(#solar-time:active) #sound-settings {
+.veil:has(#solar-time:active, #fov:active) section > :not(.settings),
+.veil:has(#solar-time:active, #fov:active) .settings > div:not(:has(:active)) {
   visibility: hidden;
 }
-.veil:has(#solar-time:active) #sun-settings {
+.veil:has(#solar-time:active, #fov:active) .settings > div:has(:active) {
   background: #102338da;
   border-radius: 10px;
 }
@@ -1364,12 +1386,27 @@ kbd {
   }
 }
 
-@media (max-height: 370px) and (min-width: 560px) {
+@media (max-height: 400px) and (min-width: 560px) {
   .touch .veil section {
     padding: 7px 10px;
   }
   .touch .veil header {
-    margin-bottom: 4px;
+    margin-bottom: 2px;
+  }
+  .touch .veil h2 {
+    font-size: 17px;
+    line-height: 1.1;
+  }
+  .touch .settings > div:not([hidden]) {
+    margin-top: 3px;
+  }
+  .touch .settings input {
+    height: 30px;
+  }
+  .touch #sun-speed,
+  .touch #camera-view {
+    height: 30px;
+    padding-block: 0;
   }
   .touch #departures:not([hidden]) {
     grid-template-columns: 42fr 58fr;

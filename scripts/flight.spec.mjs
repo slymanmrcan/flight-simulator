@@ -201,10 +201,47 @@ test('Kokpit — gerçek uçuş verisi, kumandalar ve kamera geçişleri', async
   await keys.press('c');
   await expect.poll(mounted).toBe(false);
   await expect(page.locator('#ias')).toBeVisible();
-  await keys.press('c');
-  await keys.press('c');
+  await keys.press('Shift+c');
   await expect.poll(mounted).toBe(true);
   expect((await read()).textures).toBe(flight.textures);
+});
+
+test('Kanat ve serbest kamera, yakınlaştırma ve görüş açısı', async ({ page }) => {
+  const keys = page.keyboard;
+  await page.goto('/');
+  await page.waitForFunction(() => window.__ALTITUDE__?.sim.stats.simTime > 0.5);
+  const lens = () =>
+    page.evaluate(() => {
+      const { camera } = window.__ALTITUDE__.engine;
+      const { position } = window.__ALTITUDE__.sim.getInterpolatedState();
+      return { fov: camera.fov, distance: camera.position.distanceTo(position) };
+    });
+  await keys.press('p');
+  await page.locator('[data-action=bay]').click();
+  await keys.press('Shift+c');
+  await expect(page.locator('#view-name')).toHaveText('Serbest');
+  // The first frame after the departure still shows the runway camera.
+  await expect.poll(async () => (await lens()).distance).toBeLessThan(20);
+  const start = await lens();
+  await keys.down('x');
+  await expect.poll(async () => (await lens()).distance).toBeGreaterThan(start.distance * 1.6);
+  await keys.up('x');
+  await keys.press('Shift+c');
+  await expect(page.locator('#view-name')).toHaveText('Kanat');
+  await expect.poll(async () => (await lens()).distance).toBeLessThan(6);
+  // The menu redraws the paused flight for both settings.
+  await keys.press('p');
+  await expect(page.locator('#camera-view')).toHaveValue('wing');
+  await page.locator('#camera-view').selectOption('chase');
+  const narrow = await lens();
+  expect(narrow.distance).toBeGreaterThan(10);
+  await page.locator('#fov').fill('60');
+  await expect(page.locator('#fov-value')).toHaveText('60°');
+  expect((await lens()).fov).toBe(60);
+  await keys.press('p');
+  await keys.press('r');
+  await page.waitForFunction(() => window.__ALTITUDE__.sim.stats.simTime > 0.3);
+  expect((await lens()).fov).toBe(60);
 });
 
 test('İniş takımı ve pervane motor devrini, teması ve sıkışmayı izler', async ({ page }) => {

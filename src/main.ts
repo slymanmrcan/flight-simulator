@@ -4,7 +4,7 @@ import { createAircraftVisual } from '@/aircraft/c172/C172Visual';
 import { WORLD_RUNWAYS } from '@/airports/WorldRunways';
 import { getRunwayThresholdSpawn } from '@/airports/MainAirport';
 import { FlightAudio } from '@/audio/FlightAudio';
-import { ChaseCamera } from '@/camera/ChaseCamera';
+import { ChaseCamera, type CameraView } from '@/camera/ChaseCamera';
 import { FlightControls } from '@/controls/FlightControls';
 import { Engine } from '@/core/Engine';
 import { SimulationLoop } from '@/core/SimulationLoop';
@@ -129,12 +129,39 @@ async function bootstrap() {
     updateRain(sim.getInterpolatedState(), 0);
     engine.draw();
   });
-  function cycleCamera() {
-    chase.cycle();
-    aircraft.setCockpit(chase.cockpit);
-    hud.root.classList.toggle('cockpit', chase.cockpit);
+  function mountCamera() {
+    const { spanM, tipAboveCgM } = aircraftModel(active);
+    chase.mountWing(spanM, tipAboveCgM);
   }
-  const releaseTouch = touch ? attachTouchControls(hud.root, controls, cycleCamera) : null;
+  mountCamera();
+  function showView() {
+    aircraft.setCockpit(chase.cockpit);
+    hud.setView(chase.view, !panel);
+  }
+  function cycleCamera(step = 1) {
+    chase.cycle(step);
+    showView();
+  }
+  /** Redraw the paused flight after a camera setting changes in the menu. */
+  function previewCamera() {
+    const state = sim.getInterpolatedState();
+    chase.update(state, 0);
+    world.follow(state.position, engine.camera, powerSaving, 0);
+    updateRain(state, 0);
+    engine.draw();
+  }
+  hud.bindCamera(
+    (view: CameraView) => {
+      chase.setView(view);
+      showView();
+      previewCamera();
+    },
+    (degrees) => {
+      chase.setFov(degrees);
+      previewCamera();
+    },
+  );
+  const releaseTouch = touch ? attachTouchControls(hud.root, controls, () => cycleCamera()) : null;
   function setPowerSaving(enabled: boolean) {
     powerSaving = enabled;
     world.time.setShadowQuality(enabled);
@@ -154,6 +181,7 @@ async function bootstrap() {
   function setPanel(next: Panel) {
     panel = next;
     controls.releaseKeys();
+    chase.zoomInput = 0;
     releaseTouch?.();
     const pad = hud.root.querySelector<HTMLElement>('.touch-pad');
     if (pad) pad.inert = !!panel;
@@ -204,6 +232,7 @@ async function bootstrap() {
         engine.scene.add(aircraft.root, aircraft.contact);
         active = id;
         controls.setAircraft(id);
+        mountCamera();
       } catch (error) {
         next?.dispose();
         console.error(error);
@@ -314,7 +343,11 @@ async function bootstrap() {
           if (!panel) command('lights');
           break;
         case 'KeyC':
-          if (!panel) cycleCamera();
+          if (!panel) cycleCamera(e.shiftKey ? -1 : 1);
+          break;
+        case 'KeyZ':
+        case 'KeyX':
+          if (!panel) chase.zoomInput = e.code === 'KeyZ' ? -1 : 1;
           break;
         case 'KeyU':
           if (!panel) hud.toggle();
@@ -323,6 +356,10 @@ async function bootstrap() {
     },
     true,
   );
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'KeyZ' || e.code === 'KeyX') chase.zoomInput = 0;
+  });
+  window.addEventListener('blur', () => (chase.zoomInput = 0));
   const unlockAudio = () => audio.unlock();
   window.addEventListener('pointerdown', unlockAudio, true);
   window.addEventListener('pointerup', unlockAudio, true);

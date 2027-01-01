@@ -243,8 +243,7 @@ try {
       );
       await measure(prefix + 'coast', coast, 0.53);
       await measure(prefix + 'forest', forest);
-      await page.keyboard.press('c');
-      await page.keyboard.press('c');
+      await page.keyboard.press('Shift+c');
     }
     if (mobile) {
       await measure('eco', coast, 0.53);

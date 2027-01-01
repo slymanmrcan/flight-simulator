@@ -59,8 +59,7 @@ try {
   await expect(page.locator('.hud.cockpit #stick')).toBeVisible();
   await expect(page.locator('#ias')).toBeVisible();
   await page.screenshot({ path: 'screenshots/phone-cockpit.png', scale: 'css' });
-  await page.locator('#camera').tap();
-  await page.locator('#camera').tap();
+  for (let i = 0; i < 4; i++) await page.locator('#camera').tap();
   await expect(page.locator('.hud.cockpit')).toHaveCount(0);
   await page.locator('#quick-slalom').tap();
   await expect(page.locator('#gate-number')).toHaveText('Halka 1/8');
