@@ -94,6 +94,7 @@ async function bootstrap() {
       else loading(3, 'Bulutlar ve uçuş motoru hazırlanıyor…');
     }),
     createJsbsimSdk(),
+    engine.outputReady,
   ]);
   loading(4, 'Pist ve uçak hazırlanıyor…');
   const preferences = loadPreferences();

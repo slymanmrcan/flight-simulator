@@ -1,6 +1,11 @@
 import { JSBSimSdk, type JSBSimLogOptions } from '@0x62/jsbsim-wasm';
-import { wasmBinaryUrl } from '@0x62/jsbsim-wasm/wasm';
 import createJSBSimModule from '@0x62/jsbsim-wasm/wasm/module';
+
+// The package's own URL helper also emits an unused second copy of the module above.
+const wasmBinaryUrl = new URL(
+  '../../../node_modules/@0x62/jsbsim-wasm/dist/wasm/jsbsim_wasm.wasm',
+  import.meta.url,
+);
 
 export interface CreateJsbsimOptions {
   /** Forward JSBSim stdout/stderr to console; defaults to `false` to keep 120 Hz runs quiet. */

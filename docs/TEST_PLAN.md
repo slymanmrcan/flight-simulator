@@ -70,6 +70,7 @@ Her biri için kontrol: yüzen obje, arazi dikişi, doku tekrarı, uçak ölçe�
 Ölçülmeyen donanım için iddia yok. Betikler açık bir geliştirme sunucusu ister.
 
 - `node scripts/terrain-bench.mjs --gpu --sea --clouds --quality=low` komutunu `medium`, `high` ve `ultra` ile tekrarla. Betik seçilen düzeyi sabit tutar, düzey verilmezse Orta'yı kullanır.
+- `node scripts/startup-bench.mjs` ilk açılışta inen dosyaların sıkıştırılmış boyutunu ve menünün açılma süresini dört bağlantı hızında ölçer. Gerçek sunucunun sıkıştırmasını görmek için önce Docker imajını çalıştır: `docker build -t altitude-bench . && docker run --rm -p 127.0.0.1:8099:8080 altitude-bench`.
 - `node scripts/profile.mjs` üç rotada ve kokpitte kare başına JavaScript süresini, en çok süren işlevleri, çöp toplamayı ve ayrılan belleği yazar. `--quality=ultra` ve `--mobile` eklenebilir.
 - `npm test` otomatik kalitenin kararlarını farklı ekran hızlarında, tek tük takılmalarda, yavaş cihazda ve tarayıcının kare hızını kendisi sınırladığı durumda sınar.
 - Tarayıcı testleri kaliteyi Orta'da sabitler. Başka programların yükü böylece görüntüyü test ortasında değiştirmez.

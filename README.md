@@ -12,14 +12,14 @@ Uçarken **P** uçuşu duraklatır. Oradan devam edebilir, yeni bir uçuş seçe
 
 1. Node.js 24 ile ilk kurulumda `npm ci`, ardından `npm run build` çalıştır. Hazır ZIP kullanıyorsan doğrudan ikinci adıma geç.
 2. `dist/` klasörünün veya ZIP'in **içeriğini** HTTPS üzerinden sun. `index.html`, `sw.js` ve `assets/` aynı dizinde olmalı. Site kökü ve `/oyun/` gibi sonu eğik çizgiyle biten alt klasörler desteklenir.
-3. Sunucu `.wasm` dosyalarını `application/wasm`, `.js` ve `.mjs` dosyalarını JavaScript olarak sunmalı. `index.html` ve `sw.js` için `Cache-Control: no-cache` kullan. Güncellemede tüm paketi birlikte yayınla.
+3. Sunucu `.wasm` dosyalarını `application/wasm`, `.js` ve `.mjs` dosyalarını JavaScript olarak sunmalı. `index.html` ve `sw.js` için `Cache-Control: no-cache` kullan. Güncellemede tüm paketi birlikte yayınla. Brotli veya gzip sıkıştırması `.wasm` dosyasını da kapsamalı, yoksa ilk açılışta 1 MB'tan az yerine yaklaşık 2,6 MB iner.
 4. Oyunu açıp ana menüde “Çevrimdışı uçuş hazır” yazısını bekle. Sekmeyi kapatıp bağlantısız yeniden aç ve bir rota seç. Güncelleme bekliyorsa açık oyun sekmelerinin tamamını kapatıp tekrar aç.
 
 Yerel yayın kontrolü için `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort` çalıştır. Başka bir terminalde `node scripts/smoke.mjs http://127.0.0.1:4173/` ve `node scripts/offline.mjs` ile açılışı ve çevrimdışı uçuşu sına. Testler Playwright Chromium kullanır.
 
 ## Docker ile çalıştır
 
-Docker ve Compose kuruluysa ilk kurulumda ve oyun kodu değiştiğinde aşağıdaki komutu çalıştır. İlk derleme için internet gerekir. Docker, oyunu Node.js ile derler. Konteynerdeki Nginx derlenmiş dosyaları 8080 portunda HTTP üzerinden sunar.
+Docker ve Compose kuruluysa ilk kurulumda ve oyun kodu değiştiğinde aşağıdaki komutu çalıştır. İlk derleme için internet gerekir. Docker, oyunu Node.js ile derler. Konteynerdeki Nginx derlenmiş dosyaları 8080 portunda HTTP üzerinden sunar. Dosyalar derleme sırasında Brotli ve gzip ile sıkıştırılır.
 
 Compose mevcut `infra_net` ağını kullanır. Bu ağ henüz yoksa ilk çalıştırmadan önce bir kez `docker network create infra_net` komutuyla oluştur.
 

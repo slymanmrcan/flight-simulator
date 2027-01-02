@@ -3,7 +3,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
-RUN npm run build && find dist -name '*.map' -delete
+RUN npm run build && find dist -name '*.map' -delete && node scripts/precompress.mjs
 
 FROM nginx:stable-alpine
 COPY nginx.conf /etc/nginx/nginx.conf

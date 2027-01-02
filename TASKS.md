@@ -4,9 +4,9 @@
 | | |
 |---|---|
 | **Şu anki faz** | Faz 5 — QA |
-| **Son tamamlanan adım** | **5.4** Profilleme, görüntü kalitesi düzeyleri, otomatik kalite, bellek kontrolü |
-| **Sıradaki adım** | **5.5** Asset optimizasyonu (Meshopt, KTX2) |
-| **Bekleyen (kullanıcı)** | 5.5'e geçiş için onay. Hazır GLB isteğe bağlı. |
+| **Son tamamlanan adım** | **5.5** İndirme boyutu ve açılış süresi |
+| **Sıradaki adım** | **5.6** Dokümanlar |
+| **Bekleyen (kullanıcı)** | 5.6'ya geçiş için onay. Hazır GLB isteğe bağlı. |
 | **Çalıştırma ve yayınlama** | [Statik yayın, Docker Compose ve Vite komutları](README.md) |
 | **Son güncelleme** | 2027-01-02 |
 
@@ -19,8 +19,8 @@ Faz 1 Oynanabilir     ██████████ 10/10
 Faz 2 Dünya           ██████████ 9/9
 Faz 3 Görsel kalite   ██████████ 7/7
 Faz 4 Sürükleyicilik  ██████████ 7/7
-Faz 5 QA              ███████░░░ 4/6
-TOPLAM                          42/45
+Faz 5 QA              ████████░░ 5/6
+TOPLAM                          43/45
 ```
 
 ---
@@ -105,5 +105,5 @@ Her adımda aynı rotalarda FPS ve p95 kare süresini önceki sürümle karşıl
 - [x] 5.2 Playwright senaryoları ve 10 dakikalık bellek uçuşu (bkz. `docs/TEST_PLAN.md`)
 - [x] 5.3 7 zorunlu ekran görüntüsü (`node scripts/screenshots.mjs`) ve eleştirel görsel inceleme
 - [x] 5.4 Profilleme, dört kalite düzeyi, otomatik kalite, bellek sızıntısı kontrolü
-- [ ] 5.5 Asset optimizasyonu (Meshopt, KTX2)
+- [x] 5.5 İndirme boyutu ve açılış süresi. Projede GLB veya doku dosyası olmadığı için Meshopt ve KTX2 kullanılmadı. Harici GLB eklenirse yeniden ele alınır
 - [ ] 5.6 Dokümanlar: README, ARCHITECTURE, PHYSICS, TEST_REPORT, deploy

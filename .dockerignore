@@ -10,3 +10,4 @@
 !public/
 !scripts/build-offline.mjs
 !scripts/offline-worker.js
+!scripts/precompress.mjs

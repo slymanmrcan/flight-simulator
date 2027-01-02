@@ -8,7 +8,7 @@ import {
   WebGLRenderTarget,
 } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
+import type { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 
 const vertexShader = `
   varying vec2 vUv;
@@ -86,8 +86,14 @@ export function createFlightOutput(hdr: WebGLRenderTarget) {
   const glow = new WebGLRenderTarget(1, 1, options);
   const scratch = new WebGLRenderTarget(1, 1, options);
   // Use a spatial resolve only where hardware MSAA is unavailable for packed HDR.
-  const smaa = hdr.samples ? undefined : new SMAAPass();
-  const resolved = smaa ? new WebGLRenderTarget(1, 1, options) : undefined;
+  const resolved = hdr.samples ? undefined : new WebGLRenderTarget(1, 1, options);
+  let smaa: SMAAPass | undefined;
+  /** Most graphics cards have MSAA. Only the others download the SMAA lookup tables. */
+  async function loadSmaa() {
+    const { SMAAPass } = await import('three/addons/postprocessing/SMAAPass.js');
+    smaa = new SMAAPass();
+    smaa.setSize(hdr.width, hdr.height);
+  }
   const pixel = new Vector2();
   const axis = new Vector2();
   const settings = { vertexShader, depthWrite: false, depthTest: false };
@@ -111,6 +117,8 @@ export function createFlightOutput(hdr: WebGLRenderTarget) {
   });
   const quad = new FullScreenQuad(extract);
   return {
+    /** Wait for this before the first frame. */
+    ready: resolved ? loadSmaa() : Promise.resolve(),
     resize() {
       const { width, height } = hdr;
       pixel.set(1 / width, 1 / height);

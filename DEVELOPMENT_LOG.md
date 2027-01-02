@@ -817,3 +817,21 @@ Tip denetimi, ESLint, Prettier, üretim derlemesi, 137 Vitest ve `--workers=1` i
 **Sınırlar** — Yalnız bu Mac ölçüldü. GTX 1650 ve Ryzen 5500U hedefleri ile fiziksel telefon denenmedi. Ekran 60 FPS ile sınırlı olduğu için boş GPU gücü görünmez, yükseltme denemesi ağır sahnede kısa bir yavaşlama yaratabilir. Otomatik, Orta'nın üstüne çıkmaz. Orta'dan Düşük'e geçiş (bulut ve deniz değişir) gözle fark edilir.
 
 **Sıradaki** — 5.5 Asset optimizasyonu.
+
+## 2027-01-02 — 5.5 İndirme boyutu ve açılış süresi
+
+Projede GLB, glTF veya büyük doku dosyası yok. Uçaklar, arazi ve dokular kodla üretiliyor, Meshopt ve KTX2'nin sıkıştıracağı bir şey bulunmuyor. Adım indirme boyutuna ve açılış süresine çevrildi.
+
+- **Sunucu sıkıştırması.** Nginx her istekte en düşük gzip düzeyiyle sıkıştırıyordu. Dosyalar artık Docker derlemesinde Brotli ve gzip'in en yüksek düzeyiyle bir kez sıkıştırılır (`scripts/precompress.mjs`).
+- **Vekil sunucu arkasında sıkıştırma.** HTTP/1.0 ile bağlanan bir vekil (Nginx'in eski varsayılanı) dosyaları hiç sıkıştırılmadan alıyordu. Artık o da gzip alır.
+- **Önbellek.** Adında içerik özeti olan dosyalar bir yıl saklanır. `index.html`, `sw.js` ve adı değişmeyen dosyalar her seferinde sunucuya sorulur.
+- **Kenar yumuşatma tabloları.** SMAA yalnız donanımsal MSAA olmayan ekran kartlarında indirilir. Diğerleri açılışta yaklaşık 38 kB (gzip) daha az indirir.
+- **Yinelenen dosya.** Uçuş motorunun JavaScript'i pakette iki kez vardı, kullanılmayan kopyayı çevrimdışı kurulum da indiriyordu. Kaldırıldı.
+
+**Denenip bırakılanlar** — `wasm-opt` uçuş motorunu sıkıştırılmış halde %1'den az küçülttü. Uçuş motorunu sayfadan önceden yüklemek yavaş 4G'de yaklaşık %4 kazandırdı, diğer bağlantılarda açılışı geciktirdi.
+
+**Doğrulama** — Tip denetimi, ESLint, Prettier (`src`, `scripts`, `tests`), üretim derlemesi, 240 Vitest ve `--workers=1` ile 37 Chromium testi geçti. Docker imajına karşı çevrimdışı telefon testi geçti. Açılışta inen veri 1019 kB'tan 698 kB'a indi. Çevrimdışı paket gzip ile yaklaşık 914 kB. Ölçümler `docs/TEST_REPORT.md` dosyasında.
+
+**Sınırlar** — Kazanç Docker imajında ölçüldü, yayındaki sitede ve fiziksel telefonda ölçülmedi. Başka bir statik sunucuda sıkıştırma o sunucunun ayarına bağlıdır. Kalan indirmenin yarısı uçuş motoru, üçte biri çoğu Three.js olan ana JavaScript.
+
+**Sıradaki** — 5.6 Dokümanlar.

@@ -2,6 +2,30 @@
 
 Yalnızca çalıştırılan testlerin sonuçları yazılır. Kriterler `TEST_PLAN.md` dosyasında.
 
+## 2027-01-02 — 5.5 İndirme boyutu ve açılış süresi
+
+| Kontrol | Sonuç |
+|---|---|
+| Playwright Chromium, `--workers=1` | 37/37 geçti, 9,6 dk |
+| Vitest | 240/240 geçti |
+| Üretim derlemesi, Docker imajı | Geçti |
+| `node scripts/offline.mjs` ve `smoke.mjs`, Docker imajına karşı | Geçti, konsol hatası yok |
+| Brotli, gzip, sıkıştırmasız ve HTTP/1.0 istekleri | Doğru tür, sıkıştırma ve önbellek başlıkları |
+
+`node scripts/startup-bench.mjs --runs=9`, önceki ve yeni Docker imajı, Apple M4, boş önbellek. Bağlantı ve işlemci Chromium içinde yavaşlatıldı. Her değer ikişer ölçümün aralığı.
+
+| | Önce | Sonra |
+|---|---|---|
+| Açılışta inen toplam (kB) | 1019 | 698 |
+| Uçuş motoru (kB) | 552 | 364 |
+| Ana JavaScript (kB) | 350 | 218 |
+| Menü, sınırsız bağlantı (s) | 0,55–0,56 | 0,55–0,58 |
+| Menü, ev interneti 20 Mb/s (s) | 0,80–0,84 | 0,75–0,78 |
+| Menü, telefon 4G 9 Mb/s, 4 kat yavaş işlemci (s) | 1,98–2,06 | 1,76–1,80 |
+| Menü, yavaş 4G 1,6 Mb/s, 4 kat yavaş işlemci (s) | 6,32–6,64 | 4,78–4,80 |
+
+İşlemci yavaşlatması yalnız ana iş parçacığını etkiler, araziyi üreten iş parçacığı tam hızda çalışır. Gerçek telefonda açılış daha uzun sürer. Yayındaki site yeni sürümle ölçülmedi.
+
 ## 2027-01-02 — 5.4 Profil, görüntü kalitesi ve bellek
 
 | Kontrol | Sonuç |

@@ -149,6 +149,10 @@ export class Engine {
     this.resize();
   }
 
+  get outputReady(): Promise<void> | undefined {
+    return this.output?.ready;
+  }
+
   get hdrActive(): boolean {
     return !!this.hdr && this.quality.rich;
   }
