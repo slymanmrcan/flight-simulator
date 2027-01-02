@@ -1,5 +1,6 @@
 import { Color, FogExp2, HemisphereLight, Vector3 } from 'three';
 import { SunLight } from 'three/addons/lights/SunLight.js';
+import { QUALITY, type Quality } from '@/core/quality';
 import { clamp, DEG2RAD, lerp } from '@/utils/math';
 import { WEATHER, type WeatherId } from './Weather';
 
@@ -31,16 +32,15 @@ export function createDaylight() {
   // SunLight fits two overlapping, texel-snapped frusta in a single atlas.
   // Keep both local to the aircraft instead of spanning the 60 km far plane.
   sun.shadow.normalBias = 0.067;
-  function setShadowQuality(eco: boolean) {
-    const resolution = eco ? 768 : 2048;
-    sun.shadow.mapSize.set(resolution, resolution);
-    // In texels, about the same width on the ground in both modes. At grazing
+  function setShadowQuality({ shadowSize, shadowRange, rich }: Quality) {
+    sun.shadow.mapSize.set(shadowSize, shadowSize);
+    // In texels, about the same width on the ground at every level. At grazing
     // angles a wider filter starts sampling the wing's own surface.
-    sun.shadow.radius = eco ? 0.82 : 1.3;
-    sun.shadow.camera.far = eco ? 100 : 172;
-    sun.shadow.bias = eco ? -0.00012 : -0.00007;
+    sun.shadow.radius = rich ? 1.3 : 0.82;
+    sun.shadow.camera.far = shadowRange;
+    sun.shadow.bias = rich ? -0.00007 : -0.00012;
   }
-  setShadowQuality(false);
+  setShadowQuality(QUALITY.medium);
   const ambient = new HemisphereLight();
   const fog = new FogExp2(0x82a6c8);
   const uniforms = {

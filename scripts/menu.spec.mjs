@@ -62,6 +62,12 @@ test('Ayarlar uygulanır ve sayfa yenilenince korunur', async ({ page }) => {
   const toggle = (name) => page.getByRole('switch', { name });
   for (const name of ['Yardımlı uçuş', 'Mini harita', 'Uçuş ipuçları', 'Tasarruf modu'])
     await toggle(name).click();
+  // Power saving overrides the chosen level, but does not forget it.
+  const quality = page.locator('#quality');
+  await expect(quality).toBeDisabled();
+  await toggle('Tasarruf modu').click();
+  await quality.selectOption('high');
+  await toggle('Tasarruf modu').click();
   await page.locator('#fov').fill('58');
   await page.locator('#sound-volume').fill('20');
   // Back to the pause screen first, then to the flight.
@@ -80,10 +86,56 @@ test('Ayarlar uygulanır ve sayfa yenilenince korunur', async ({ page }) => {
   await page.keyboard.press('p');
   await expect(toggle('Tasarruf modu')).toBeChecked();
   await expect(page.locator('#sound-volume')).toHaveValue('20');
+  await expect(quality).toHaveValue('high');
   // Warnings stay on even without hints.
   await page.keyboard.press('p');
   await page.keyboard.press('i');
   await expect(page.locator('#cue')).toContainText('Motor durdu');
+});
+
+test('Otomatik kalite yavaşlayan uçuşta çözünürlüğü düşürür, seçilen düzey sabit kalır', async ({
+  page,
+}) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.goto('/#pist');
+  await page.waitForFunction(() => window.__ALTITUDE__?.sim.stats.simTime > 0.5);
+  const choose = async (level) => {
+    await page.keyboard.press('p');
+    await page.getByRole('button', { name: 'Ayarlar' }).click();
+    await page.locator('#quality').selectOption(level);
+    const text = await page.locator('#quality-now').textContent();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('p');
+    return text;
+  };
+  const width = () => page.locator('#app canvas').evaluate((c) => c.width);
+  await page.keyboard.press('p');
+  await page.locator('[data-action=bay]').click();
+  expect(await choose('auto')).toBe('Şu an Orta');
+  const full = await width();
+  // Hold every frame back until the picture is two steps smaller, like a slow graphics card.
+  await page.evaluate(() => {
+    const { engine, adaptive } = window.__ALTITUDE__;
+    window.slow = () => adaptive.step < 2;
+    engine.onUpdate(() => {
+      const end = performance.now() + 30;
+      while (window.slow() && performance.now() < end);
+    });
+  });
+  await expect.poll(width, { timeout: 15_000 }).toBeLessThan(full * 0.72);
+  await page.keyboard.press('p');
+  await page.getByRole('button', { name: 'Ayarlar' }).click();
+  await expect(page.locator('#quality-now')).toHaveText('Şu an Orta · %70 çözünürlük');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('p');
+  // A level picked by hand does not move, however slow the flight gets.
+  await page.evaluate(() => (window.slow = () => true));
+  expect(await choose('medium')).toBe('');
+  await page.waitForTimeout(6000);
+  expect(await width()).toBe(full);
+  expect(errors).toEqual([]);
 });
 
 test('Gamepad menüde gezer, uçağı kaldırır ve kopunca uçuşu duraklatır', async ({ page }) => {

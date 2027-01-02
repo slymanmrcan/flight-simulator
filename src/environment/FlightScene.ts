@@ -22,6 +22,7 @@ import { createSettlements, isApron } from '@/terrain/Settlements';
 import { createForests } from '@/terrain/Forests';
 import { TerrainEnvironment } from '@/terrain/TerrainEnvironment';
 import type { WorldData } from '@/terrain/bakeTerrain';
+import { QUALITY, type Quality } from '@/core/quality';
 import type { Vec3 } from '@/utils/math';
 
 function createSky(light: SkyUniforms, clouds: CloudUniforms) {
@@ -157,7 +158,7 @@ export function createFlightScene(scene: Scene, maxAnisotropy: number, data: Wor
   timings.settlements = performance.now() - start;
   start = performance.now();
   const forests = createForests(data, data.biomes, settlements.isBuiltUp, uniforms);
-  forests.update(WORLD_RUNWAYS[0].center, false);
+  forests.update(WORLD_RUNWAYS[0].center, QUALITY.medium);
   environment.treeStrike = forests.strike;
   timings.forests = performance.now() - start;
   start = performance.now();
@@ -201,10 +202,15 @@ export function createFlightScene(scene: Scene, maxAnisotropy: number, data: Wor
     settlements: settlements.root,
     roads: settlements.roads,
     forests: forests.root,
-    follow(position: Readonly<Vec3>, camera: PerspectiveCamera, eco: boolean, dt: number) {
-      ground.update(camera, eco);
-      if (forests.root.visible) forests.update(camera.position, eco);
-      water.update(camera.position, dt, eco);
+    /** Shadow and cloud buffers. The other systems read the level as they follow the camera. */
+    setQuality(quality: Quality) {
+      time.setShadowQuality(quality);
+      clouds.setQuality(quality);
+    },
+    follow(position: Readonly<Vec3>, camera: PerspectiveCamera, quality: Quality, dt: number) {
+      ground.update(camera, quality);
+      if (forests.root.visible) forests.update(camera.position, quality);
+      water.update(camera.position, dt, quality);
       lastAltitude = position.y;
       settlements.updateWindsocks(position, weather.wind);
       settlements.animate(dt, weather.wind);

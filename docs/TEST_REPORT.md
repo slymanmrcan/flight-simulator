@@ -2,6 +2,75 @@
 
 Yalnızca çalıştırılan testlerin sonuçları yazılır. Kriterler `TEST_PLAN.md` dosyasında.
 
+## 2027-01-02 — 5.4 Profil, görüntü kalitesi ve bellek
+
+| Kontrol | Sonuç |
+|---|---|
+| Playwright Chromium, `--workers=1` | 37/37 geçti, 9,5 dk |
+| Vitest | 240/240 geçti |
+| `node scripts/soak.mjs 10` | Geçti, 15 tur |
+| Üretim derlemesi ve `node scripts/offline.mjs` | Geçti |
+
+Ölçümlerin tamamı Apple M4 ve Chromium ile alındı. Başka donanım denenmedi.
+
+### İşlemci
+
+`node scripts/profile.mjs`, Orta düzey, 1440×900, 2× piksel yoğunluğu.
+
+| Rota | JS ortalama (ms) | JS p95 (ms) | En uzun kare (ms) | Ayrılan bellek (KB/kare) |
+|---|---|---|---|---|
+| Kıyı | 1,09 | 1,7 | 2,5 | 63 |
+| Kıyı, kokpit | 1,03 | 1,8 | 2,9 | 48 |
+| Orman | 1,06 | 1,6 | 2,8 | 59 |
+| Dağ | 0,86 | 1,4 | 2,7 | 47 |
+
+60 FPS için kare başına 16,7 ms var. Çöp toplama kare başına en fazla 0,01 ms sürdü. Ultra düzeyde de JS süresi 0,85–1,14 ms.
+
+### Ortanca GPU süresi (ms)
+
+`node scripts/terrain-bench.mjs --gpu --sea --clouds --quality=…`
+
+| Rota | Düşük 1280×800 | Orta 1920×1200 | Yüksek 2560×1600 | Ultra 2880×1800 |
+|---|---|---|---|---|
+| Slalom | 1,67 | 3,90 | 6,34 | 8,55 |
+| Kıyı | 1,74 | 3,68 | 6,45 | 8,28 |
+| Göl | 1,83 | 4,06 | 6,63 | 8,77 |
+| Dağ | 1,79 | 4,05 | 6,80 | 9,43 |
+| Orman | 2,14 | 4,72 | 7,83 | 9,68 |
+| Açık deniz | 1,31 | 3,71 | 5,69 | 7,67 |
+| Kumsal | 1,86 | 4,21 | 6,76 | 8,83 |
+| Bulut içinde | 1,85 | 4,43 | 7,17 | 10,24 |
+
+Dört düzeyde de uçuş 60,0–60,3 FPS, p95 kare aralığı 17,4–18,4 ms. Ultra bu ekranda kendi sınırına (3840×2400) ulaşmadı, ekranın tam çözünürlüğünde çizdi.
+
+### Otomatik kalite
+
+Kıyı uçuşunda her kare birden çok kez çizdirilerek ekran kartı gerçekten yavaşlatıldı.
+
+| Yük | Başlangıç | Sonuç |
+|---|---|---|
+| 7 kat | 43 FPS | Yaklaşık 5 saniyede Orta %70'e indi, 60 FPS |
+| 14 kat | 33 FPS | İlk 2 saniyede Düşük'e geçti, 60 FPS |
+| Yük kalkınca | 60 FPS | Çözünürlük 23. ve 45. saniyede birer adım yükseldi, kare hızı düşmedi |
+
+14 kat yükte oyun 12 saniye sonra üst adımı yeniden denedi, kare hızı yaklaşık 2 saniye 35–41 FPS'e düştü, sonra geri indi.
+
+### Bellek
+
+Her turda uçak, rota, hava, beş kamera, otomatik kalitenin bütün adımları ve dört düzey gezildi.
+
+| | İlk tur | Son tur | En yüksek |
+|---|---|---|---|
+| JS belleği (MB) | 14,8 | 15,0 | 15,6 |
+| Canlı JSBSim kopyası | 1 | 1 | 1 |
+| DOM düğümü | 1082 | 1086 | 1087 |
+| Olay dinleyicisi | 109 | 109 | 109 |
+| GPU geometrisi / dokusu / programı | 124 / 25 / 48 | 128 / 25 / 48 | 128 / 25 / 48 |
+| Silinmemiş WebGL nesnesi | 734 | 756 | 756 |
+| GPU belleği, yaklaşık (MB) | 194,7 | 195,0 | 195,0 |
+
+GPU değerleri üçüncü turdan sonra hiç değişmedi. Sayaç, bilerek silinmeden bırakılan 6 MB'lık iki nesneyle sınandı ve ikisini de buldu. GPU belleği WebGL çağrılarındaki boyutlardan hesaplanır, tarayıcının kendi payını içermez. 10 dakikadan uzun uçuş ve fiziksel telefon ölçülmedi.
+
 ## 2027-01-02 — 5.3 Ekran görüntüleri ve görsel inceleme
 
 | Kontrol | Sonuç |

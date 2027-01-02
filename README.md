@@ -107,7 +107,18 @@ Piste normal alçalırken irtifa uyarısı çıkmaz. Kalkış ve akrobasi ipuçl
 
 ## Ayarlar
 
-Ana menüdeki veya **P** ekranındaki **Ayarlar** düğmesinde tasarruf modu, ses, kamera, görüş açısı, yardımlı uçuş, mini harita, ipuçları ve gamepad ekseni bulunur. Bu seçimler ve son uçağın tarayıcıda saklanır. Kamera, hava durumu ve günün saati her açılışta başlangıç değerine döner.
+Ana menüdeki veya **P** ekranındaki **Ayarlar** düğmesinde tasarruf modu, görüntü kalitesi, ses, kamera, görüş açısı, yardımlı uçuş, mini harita, ipuçları ve gamepad ekseni bulunur. Bu seçimler ve son uçağın tarayıcıda saklanır. Kamera, hava durumu ve günün saati her açılışta başlangıç değerine döner.
+
+**Görüntü kalitesi** başlangıçta **Otomatik**'tir. Uçuş Orta düzeyde başlar. Kare hızı 60'ın belirgin altına inerse oyun önce çözünürlüğü düşürür, yetmezse Düşük düzeye geçer. Uçuş rahatlayınca yeniden yükseltir. O an kullanılan düzey seçimin yanında yazar.
+
+| Düzey | En yüksek çözünürlük | Fark |
+|---|---|---|
+| Düşük | 1280 × 800 | Hafif bulutlar, düz deniz, seyrek orman |
+| Orta | 1920 × 1200 | Hacimsel bulutlar, dalgalar, ışık parıltısı |
+| Yüksek | 2560 × 1600 | Daha uzağa giden gölge ve arazi ayrıntısı, sık orman |
+| Ultra | 3840 × 2400 | En geniş ayrıntı, daha keskin bulutlar |
+
+Otomatik, Orta'nın üstüne çıkmaz. Yüksek ve Ultra'yı kendin seçersin. Elle seçilen düzey uçuşta değişmez. **Tasarruf modu** açıkken Düşük düzey ve 30 FPS sınırı kullanılır.
 
 ## Sınırları bil
 

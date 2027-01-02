@@ -52,11 +52,12 @@ Dosyalar tek işçiyle çalıştırılmalı (`npm run test:e2e -- --workers=1`).
 | Göstergeler = uçuş verisi (hız, irtifa, dikey hız, baş, gaz, devir, flap, yakıt) | `scenarios.spec.mjs`, kokpit için `flight.spec.mjs` |
 | Kamera, duraklatma, tasarruf modu | `flight.spec.mjs` |
 | Hava, ses, açılış hataları | `weather.spec.mjs`, `audio.spec.mjs`, `startup.spec.mjs` |
+| Görüntü kalitesi, otomatik düşüş, seçimin saklanması | `menu.spec.mjs`, `flight.spec.mjs` |
 | Uzun uçuşta bellek | `node scripts/soak.mjs 10` |
 
 Meydan turunu `scripts/circuitPilot.mjs` uçurur. Uçuş verisini okur, yalnız gerçek klavye olayı gönderir. Tur gerçek zamanda yaklaşık 4,5 dakika sürer. Kısa bir kontrol için `npx playwright test -g "Sola ve sağa"` gibi tek test çalıştır.
 
-`soak.mjs` açık bir geliştirme sunucusu ister. Her turda uçağı, rotayı, havayı ve görüntü kalitesini değiştirir, haritayı ve ana menüyü açar. Ardından aynı park konumunda çöp toplamadan sonra JS belleğini, canlı JSBSim kopyalarını, DOM düğümlerini, dinleyicileri ve GPU kaynaklarını sayar. İlk dört tur önbellekleri doldurur. Sonraki turların ikinci yarısı birinciden belirgin büyükse betik hata verir. Komut satırında dakika sayısı verilebilir, karşılaştırma için en az 8 tur gerekir.
+`soak.mjs` açık bir geliştirme sunucusu ister. Her turda uçağı, rotayı, havayı ve görüntü kalitesini değiştirir, haritayı ve ana menüyü açar. Ardından aynı park konumunda çöp toplamadan sonra JS belleğini, canlı JSBSim kopyalarını, DOM düğümlerini, dinleyicileri ve GPU kaynaklarını sayar. WebGL çağrılarını da izleyerek silinmemiş nesneleri ve kapladıkları yaklaşık baytı bulur. Her turda otomatik kalitenin bütün adımlarından ve dört düzeyden geçer. İlk dört tur önbellekleri doldurur. Sonraki turların ikinci yarısı birinciden belirgin büyükse betik hata verir. Komut satırında dakika sayısı verilebilir, karşılaştırma için en az 8 tur gerekir.
 
 ## C. Zorunlu ekran görüntüleri
 1. Pistte kalkış pozisyonu 2. Alçak kıyı uçuşu 3. Dağ vadisi 4. Bulut içinde/üstünde yüksek irtifa 5. Gün batımı 6. Kokpit 7. İniş yaklaşması
@@ -66,7 +67,13 @@ Geliştirme sunucusu açıkken `node scripts/screenshots.mjs` yedi görüntüyü
 Her biri için kontrol: yüzen obje, arazi dikişi, doku tekrarı, uçak ölçeği, gölge hataları, ışık, eksik malzeme, kamera clipping, renkler, boş sahne, UI çakışması.
 
 ## D. Performans
-Bu Mac'te Low/Medium/High/Ultra için ortalama FPS ve frame time (F3 paneli + Playwright tracing). Ölçülmeyen donanım için iddia yok.
+Ölçülmeyen donanım için iddia yok. Betikler açık bir geliştirme sunucusu ister.
+
+- `node scripts/terrain-bench.mjs --gpu --sea --clouds --quality=low` komutunu `medium`, `high` ve `ultra` ile tekrarla. Betik seçilen düzeyi sabit tutar, düzey verilmezse Orta'yı kullanır.
+- `node scripts/profile.mjs` üç rotada ve kokpitte kare başına JavaScript süresini, en çok süren işlevleri, çöp toplamayı ve ayrılan belleği yazar. `--quality=ultra` ve `--mobile` eklenebilir.
+- `npm test` otomatik kalitenin kararlarını farklı ekran hızlarında, tek tük takılmalarda, yavaş cihazda ve tarayıcının kare hızını kendisi sınırladığı durumda sınar.
+- Tarayıcı testleri kaliteyi Orta'da sabitler. Başka programların yükü böylece görüntüyü test ortasında değiştirmez.
+- F3'teki `Quality` satırı etkin düzeyi ve çözünürlük oranını gösterir.
 
 
 ## E. Faz 2 dünyası ve çizim yükü

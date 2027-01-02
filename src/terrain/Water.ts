@@ -11,6 +11,7 @@ import {
   type Texture,
 } from 'three';
 import { CLOUD_SPAN, type CloudUniforms } from '@/environment/Clouds';
+import type { Quality } from '@/core/quality';
 import type { SkyUniforms } from '@/environment/Daylight';
 import { GRID, HALF, STEP, STRIDE, type BakedTerrain } from '@/terrain/terrainData';
 import type { Vec3 } from '@/utils/math';
@@ -307,9 +308,9 @@ export function createWater(
   root.add(ocean, inland);
   return {
     root,
-    update(position: Readonly<Vec3>, dt: number, eco: boolean) {
-      balanced.value = !eco;
-      ocean.geometry = eco || position.y >= FLAT_ALTITUDE ? flat : grid;
+    update(position: Readonly<Vec3>, dt: number, { rich }: Quality) {
+      balanced.value = rich;
+      ocean.geometry = !rich || position.y >= FLAT_ALTITUDE ? flat : grid;
       ocean.position.set(
         Math.round(position.x / CELL) * CELL,
         0,

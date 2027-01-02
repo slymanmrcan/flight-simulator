@@ -803,3 +803,17 @@ Tip denetimi, ESLint, Prettier, üretim derlemesi, 137 Vitest ve `--workers=1` i
 **Sınırlar** — Fizik su sınırını hâlâ arazi üçgenlerinden okur. Çizilen su çizgisi buna göre birkaç metre denize kayabilir, bu şeride inen uçak suya çarpmış sayılır. Alçak güneşte uçak gölgesinin kenarında yakından bakınca ince dişler seçilir. Çoklu örnekleme olmayan cihazlarda uzak ağaçlar kademeli değil birden görünür, bu yol gözle incelenmedi. Fiziksel telefon denenmedi.
 
 **Sıradaki** — 5.4 Profilleme, adaptif kalite ve bellek kontrolü.
+
+## 2027-01-02 — 5.4 Profilleme, adaptif kalite ve bellek kontrolü
+
+- **Profil.** `scripts/profile.mjs` kare başına JavaScript süresini ve ayrılan belleği işlev işlev gösterir. JS kare başına yaklaşık 1 ms, düzeltmeye değer bir darboğaz çıkmadı. GPU süresini en çok çözünürlük belirliyor, tek bir katman öne çıkmıyor.
+- **Dört kalite düzeyi.** Düşük ve Orta önceki tasarruf ve dengeli görüntünün aynısı. Yüksek ve Ultra çözünürlüğü, gölge ve arazi menzilini, orman sıklığını artırır, Ultra bulutları da keskinleştirir. Bütün değerler `src/core/quality.ts` tablosunda.
+- **Otomatik kalite.** Varsayılan seçim. Kare hızı düşünce çözünürlüğü %85 ve %70'e, yetmezse düzeyi Düşük'e indirir. Uçuş rahatlayınca yükseltmeyi dener, başarısız her denemeden sonra iki kat uzun bekler. Kaliteyi düşürmek işe yaramıyorsa (örneğin tarayıcı pil tasarrufunda kare hızını kendisi yarıya indirmişse) görüntüyü geri verir. Tasarruf modu aynı yöntemi 30 FPS ile kullanır.
+- **Bulutlar.** Çözünürlük değişince bulutlar birkaç kare noktalı görünüyordu. Önceki kareler artık yeni boyuta taşınır. Rota veya hava değişince ilk karede sekiz örnek birden alınır.
+- **Bellek.** `scripts/soak.mjs` artık silinmemiş WebGL nesnelerini ve baytlarını da sayar, her turda bütün kalite adımlarını gezer. 10 dakikada büyüme görülmedi.
+
+**Doğrulama** — Tip denetimi, ESLint, Prettier, üretim derlemesi, 240 Vitest ve `--workers=1` ile 37 Chromium testi geçti. Çevrimdışı telefon testi geçti. Otomatik kalite gerçek ekran kartı yüküyle denendi. Dört düzey iki sahnede gözle karşılaştırıldı. Ölçümler `docs/TEST_REPORT.md` dosyasında. Çevrimdışı paket gzip ile yaklaşık 947 kB.
+
+**Sınırlar** — Yalnız bu Mac ölçüldü. GTX 1650 ve Ryzen 5500U hedefleri ile fiziksel telefon denenmedi. Ekran 60 FPS ile sınırlı olduğu için boş GPU gücü görünmez, yükseltme denemesi ağır sahnede kısa bir yavaşlama yaratabilir. Otomatik, Orta'nın üstüne çıkmaz. Orta'dan Düşük'e geçiş (bulut ve deniz değişir) gözle fark edilir.
+
+**Sıradaki** — 5.5 Asset optimizasyonu.

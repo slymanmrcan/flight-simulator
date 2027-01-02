@@ -12,6 +12,7 @@ import {
   WebGLRenderTarget,
 } from 'three';
 import { createFlightOutput } from './FlightOutput';
+import { QUALITY, type Quality } from './quality';
 
 export interface FrameContext {
   /** Seconds to simulate, clamped after stalls. */
@@ -20,6 +21,8 @@ export interface FrameContext {
   frameDt: number;
   /** Seconds since engine start (excluding pauses). */
   elapsed: number;
+  /** Frame rate limit in force for this frame. */
+  targetFps: number;
 }
 
 export type UpdateFn = (ctx: FrameContext) => void;
@@ -28,9 +31,8 @@ export type UpdateFn = (ctx: FrameContext) => void;
 const MAX_FRAME_DT = 0.1;
 
 /** Limit only the WebGL drawing buffer. The overlay retains native text resolution. */
-export function renderPixelRatio(width: number, height: number, dpr: number, eco: boolean) {
-  const budget = eco ? 1280 * 800 : 1920 * 1200;
-  return Math.min(dpr, 2, Math.sqrt(budget / (width * height)));
+export function renderPixelRatio(width: number, height: number, dpr: number, pixels: number) {
+  return Math.min(dpr, 2, Math.sqrt(pixels / (width * height)));
 }
 
 /**
@@ -49,7 +51,9 @@ export class Engine {
   private readonly postRender: UpdateFn[] = [];
   private elapsed = 0;
   private running = false;
-  private eco = false;
+  private quality: Quality = QUALITY.medium;
+  private scale = 1;
+  private saving = false;
   private nextFrame = 0;
   private activeUntil = 0;
   parked = false;
@@ -135,19 +139,22 @@ export class Engine {
     this.renderer.domElement.remove();
   }
 
-  setPowerSaving(enabled: boolean): void {
-    if (this.eco === enabled) return;
-    this.eco = enabled;
-    this.nextFrame = 0;
-    this.onResize();
+  /** Power saving also halves the frame rate. The caller redraws a paused picture. */
+  setQuality(quality: Quality, scale: number, saving: boolean): void {
+    if (this.saving !== saving) this.nextFrame = 0;
+    this.saving = saving;
+    if (this.quality === quality && this.scale === scale) return;
+    this.quality = quality;
+    this.scale = scale;
+    this.resize();
   }
 
   get hdrActive(): boolean {
-    return !!this.hdr && !this.eco;
+    return !!this.hdr && this.quality.rich;
   }
 
   get effects(): string {
-    if (!this.hdr || this.eco) return 'Doğrudan';
+    if (!this.hdr || !this.quality.rich) return 'Doğrudan';
     const aa = this.hdr.samples ? `MSAA ${this.hdr.samples}×` : 'SMAA';
     return `${aa} · Bloom · Renk`;
   }
@@ -161,8 +168,8 @@ export class Engine {
     // Keep the cadence anchored to the previous deadline on 90/120/144 Hz displays.
     // Skipped refreshes must still count towards the next simulation delta.
     if (time + 0.5 < this.nextFrame) return;
-    const fps = this.eco || (this.parked && time >= this.activeUntil) ? 30 : 60;
-    const interval = 1000 / fps;
+    const targetFps = this.saving || (this.parked && time >= this.activeUntil) ? 30 : 60;
+    const interval = 1000 / targetFps;
     // If a refresh arrived within the early tolerance, follow it. Otherwise
     // sub-ms clock drift can alternate 50 ms and 16 ms frames at the 30 FPS cap.
     if (time < this.nextFrame || time - this.nextFrame >= interval) this.nextFrame = time;
@@ -171,7 +178,7 @@ export class Engine {
     const frameDt = Math.max(0, this.timer.getDelta());
     const dt = Math.min(frameDt, MAX_FRAME_DT);
     this.elapsed += dt;
-    const ctx: FrameContext = { dt, frameDt, elapsed: this.elapsed };
+    const ctx: FrameContext = { dt, frameDt, elapsed: this.elapsed, targetFps };
 
     for (const fn of this.updates) fn(ctx);
 
@@ -183,7 +190,7 @@ export class Engine {
   draw(): void {
     const { renderer, hdr, output } = this;
     renderer.info.reset();
-    if (hdr && output && !this.eco) {
+    if (hdr && output && this.quality.rich) {
       renderer.setRenderTarget(hdr);
       renderer.render(this.scene, this.camera);
       output.render(renderer);
@@ -193,19 +200,22 @@ export class Engine {
   }
 
   private readonly onResize = (): void => {
+    this.resize();
+    // A buffer resize clears the canvas, even while the animation loop is stopped.
+    if (!this.running && !document.hidden && this.elapsed > 0) this.draw();
+  };
+
+  private resize(): void {
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    const ratio = renderPixelRatio(w, h, window.devicePixelRatio, this.eco);
-    this.renderer.setDrawingBufferSize(w, h, ratio);
+    const ratio = renderPixelRatio(w, h, window.devicePixelRatio, this.quality.pixels);
+    this.renderer.setDrawingBufferSize(w, h, ratio * this.scale);
     const { width, height } = this.renderer.domElement;
-    // setSize disposes the old storage. Do not keep full-size buffers in eco mode.
-    this.hdr?.setSize(this.eco ? 1 : width, this.eco ? 1 : height);
+    // setSize disposes the old storage. Do not keep full-size buffers for direct drawing.
+    const { rich } = this.quality;
+    this.hdr?.setSize(rich ? width : 1, rich ? height : 1);
     this.output?.resize();
-    // A buffer resize clears the canvas, even while the animation loop is stopped.
-    if (!this.running && !document.hidden && this.elapsed > 0) {
-      this.draw();
-    }
-  };
+  }
 }

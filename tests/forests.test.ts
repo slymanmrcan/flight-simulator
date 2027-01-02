@@ -1,11 +1,12 @@
 import type { InstancedBufferGeometry, Mesh } from 'three';
 import { expect, it } from 'vitest';
+import { QUALITY } from '@/core/quality';
 import { WORLD_RUNWAYS } from '@/airports/WorldRunways';
 import { createDaylight } from '@/environment/Daylight';
 import { createForests } from '@/terrain/Forests';
 import { Biome, GRID, HALF, sample, STRIDE } from '@/terrain/terrainData';
 
-it('streams deterministic groves, keeps approaches clear and reduces instances in eco mode', () => {
+it('streams deterministic groves, keeps approaches clear and reduces instances at low quality', () => {
   const heights = new Float32Array(STRIDE * STRIDE).fill(20);
   const water = new Float32Array(heights.length);
   const biomes = new Uint8Array(heights.length).fill(Biome.Field);
@@ -37,22 +38,22 @@ it('streams deterministic groves, keeps approaches clear and reduces instances i
       });
 
   const home = WORLD_RUNWAYS[0].center;
-  update(home, false);
+  update(home, QUALITY.medium);
   const first = stems();
   expect(first.length).toBeGreaterThan(100);
   expect(first.every(([x, y, z]) => y === 20 && !built(x) && y > sample(water, x, z))).toBe(true);
   const lod = new Set(tiles.filter((m) => m.visible).map((m) => m.geometry.drawRange.count));
   expect(lod.size).toBeGreaterThan(1);
   // At this altitude the single base card still casts a ground shadow.
-  update({ ...home, y: 550 }, false);
+  update({ ...home, y: 550 }, QUALITY.medium);
   const overhead = tiles.filter((m) => m.visible && m.geometry.drawRange.count === 24);
   expect(overhead.length).toBeGreaterThan(0);
   expect(overhead.every((m) => m.geometry.groups[0].count === 6)).toBe(true);
-  update(home, true);
+  update(home, QUALITY.low);
   expect(tiles.every((m) => !m.visible || m.geometry.drawRange.count <= 18)).toBe(true);
   expect(stems().length).toBeLessThan(first.length);
   for (const { center, headingRad, lengthM } of WORLD_RUNWAYS) {
-    update(center, false);
+    update(center, QUALITY.medium);
     const c = Math.cos(headingRad);
     const s = Math.sin(headingRad);
     const local = stems();
@@ -65,8 +66,8 @@ it('streams deterministic groves, keeps approaches clear and reduces instances i
       }),
     ).toBe(false);
   }
-  update({ x: HALF + 4000, y: 20, z: 0 }, false);
+  update({ x: HALF + 4000, y: 20, z: 0 }, QUALITY.medium);
   expect(stems()).toHaveLength(0);
-  update(home, false);
+  update(home, QUALITY.medium);
   expect(stems()).toEqual(first);
 });

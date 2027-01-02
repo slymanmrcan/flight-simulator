@@ -1398,6 +1398,7 @@ kbd {
 #sound-settings {
   flex: 1 1 145px;
 }
+#quality-settings,
 #camera-settings {
   flex: 1 1 100%;
 }
@@ -1427,6 +1428,9 @@ kbd {
   margin-left: 5px;
   font-weight: 700;
 }
+#quality:disabled {
+  opacity: 0.5;
+}
 #sound-level {
   display: inline-block;
   min-width: 42px;
@@ -1439,6 +1443,7 @@ kbd {
   accent-color: var(--accent);
 }
 #sun-speed,
+#quality,
 #camera-view {
   background: #192f42;
   color: white;
@@ -1560,6 +1565,7 @@ kbd {
     height: 30px;
   }
   .touch #sun-speed,
+  .touch #quality,
   .touch #camera-view {
     height: 30px;
     padding-block: 0;

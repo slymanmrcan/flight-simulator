@@ -1,5 +1,6 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { QUALITY } from '@/core/quality';
 import { createDaylight, sunDirection } from '@/environment/Daylight';
 
 describe('local summer daylight', () => {
@@ -55,9 +56,11 @@ describe('local summer daylight', () => {
     const camera = new PerspectiveCamera(46, 2.16, 0.8, 60000);
     const { shadow } = sun;
     expect(shadow.getViewportCount()).toBe(2);
-    for (const eco of [false, true]) {
-      time.setShadowQuality(eco);
-      expect(shadow.camera.far).toBeLessThan(200);
+    for (const quality of Object.values(QUALITY)) {
+      time.setShadowQuality(quality);
+      expect(shadow.camera.far).toBeLessThan(300);
+      // Every level resolves the ground about as finely, or the filter starts to show.
+      expect(shadow.mapSize.x / shadow.camera.far).toBeGreaterThan(7);
       for (const x of [0, 10200, -10500]) {
         time.setTime(x === 0 ? 720 : x > 0 ? 1050 : 0);
         sun.updateMatrixWorld();

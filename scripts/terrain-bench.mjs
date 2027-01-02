@@ -17,6 +17,13 @@ try {
     isMobile: mobile,
     hasTouch: mobile,
   });
+  // Hold one level, so that automatic quality cannot hide a slow scene. On phones the
+  // first flights still run in power saving mode.
+  const quality = args.find((arg) => arg.startsWith('--quality='))?.split('=')[1] ?? 'medium';
+  await page.addInitScript(
+    (quality) => localStorage.setItem('altitude-settings', JSON.stringify({ quality })),
+    quality,
+  );
   page.on('pageerror', (e) => {
     console.error(e);
     process.exitCode = 1;
@@ -295,6 +302,7 @@ try {
       await cockpitFlights(true);
     }
   }
+  console.log('Quality', quality);
   console.table(rows);
 } finally {
   await browser.close();

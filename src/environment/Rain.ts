@@ -7,6 +7,7 @@ import {
   ShaderMaterial,
   Vector3,
 } from 'three';
+import type { Quality } from '@/core/quality';
 import type { FlightState } from '@/physics/FlightDynamics';
 import type { Weather } from './Weather';
 
@@ -129,7 +130,7 @@ export function createRain(daylight: { value: number }) {
       dt: number,
       cockpit: boolean,
       canopy: boolean,
-      eco: boolean,
+      quality: Quality,
     ) {
       root.visible = weather.rain > 0;
       if (!root.visible) return;
@@ -142,7 +143,7 @@ export function createRain(daylight: { value: number }) {
       drift.y %= 24;
       drift.z %= 24;
       trail.sub(s.velocity).multiplyScalar(-0.011);
-      streaks.geometry.setDrawRange(0, eco ? 8200 : 15600);
+      streaks.geometry.setDrawRange(0, quality.raindrops);
       beads.visible = cockpit;
       if (cockpit) {
         sport.value = canopy;

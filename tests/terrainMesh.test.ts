@@ -1,5 +1,6 @@
 import { Matrix4, type Mesh, PerspectiveCamera, Raycaster, Texture, Vector3 } from 'three';
 import { expect, it } from 'vitest';
+import { QUALITY } from '@/core/quality';
 import { createClouds } from '@/environment/Clouds';
 import { cloudNoise } from '@/environment/cloudNoise';
 import { createDaylight } from '@/environment/Daylight';
@@ -29,7 +30,7 @@ it('culls unseen tiles, keeps near triangles at native scale and reuses instance
     uniforms.sun,
     clouds,
   );
-  update(camera, false);
+  update(camera, QUALITY.medium);
   const count = mesh.count;
   const matrix = new Matrix4();
   const sizes = new Set<number>();
@@ -41,35 +42,35 @@ it('culls unseen tiles, keeps near triangles at native scale and reuses instance
   expect(sizes.size).toBeGreaterThan(1);
   expect(Math.min(...sizes) / mesh.geometry.parameters.widthSegments).toBe(STEP);
   const version = mesh.instanceMatrix.version;
-  update(camera, false);
+  update(camera, QUALITY.medium);
   expect(mesh.instanceMatrix.version).toBe(version);
-  update(camera, true);
+  update(camera, QUALITY.low);
   expect(mesh.count).toBeLessThan(count);
   camera.position.z = -HALF - 100;
-  update(camera, false);
+  update(camera, QUALITY.medium);
   expect(mesh.count).toBe(0);
 });
 
-it('anchors the ocean grid to whole cells and reuses the flat mesh at altitude or in eco mode', () => {
+it('anchors the ocean grid to whole cells and reuses the flat mesh at altitude or at low quality', () => {
   const { root, update } = createWater(data, new Texture(), uniforms, clouds);
   const ocean = root.getObjectByName('Ocean') as Mesh;
   const camera = new Vector3(0, 20, 0);
-  update(camera, 0, false);
+  update(camera, 0, QUALITY.medium);
   const grid = ocean.geometry;
   const triangles = grid.index!.count / 3;
   expect(triangles).toBeLessThan(20000);
-  update(camera.set(1, 20, -1), 0.1, false);
+  update(camera.set(1, 20, -1), 0.1, QUALITY.medium);
   expect(ocean.position.lengthSq()).toBe(0);
-  update(camera.set(2, 20, -2), 0.1, false);
+  update(camera.set(2, 20, -2), 0.1, QUALITY.medium);
   expect(ocean.position.toArray()).toEqual([3, 0, -3]);
   expect(ocean.geometry).toBe(grid);
-  update(camera, 0, true);
+  update(camera, 0, QUALITY.low);
   const flat = ocean.geometry;
   expect(flat.index!.count / 3).toBe(512);
   expect(triangles).toBeGreaterThan(flat.index!.count / 3);
-  update(camera.setY(500), 0, false);
+  update(camera.setY(500), 0, QUALITY.medium);
   expect(ocean.geometry).toBe(flat);
-  update(camera.setY(20), 0, false);
+  update(camera.setY(20), 0, QUALITY.medium);
   expect(ocean.geometry).toBe(grid);
 });
 

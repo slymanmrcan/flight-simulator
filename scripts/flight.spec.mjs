@@ -469,7 +469,7 @@ test.describe('Çizim yükü', () => {
     await page.keyboard.press('p');
     await page.locator('#sun-speed').selectOption('0');
     const samples = await page.evaluate(() => {
-      const { engine, world } = window.__ALTITUDE__;
+      const { engine, world, QUALITY } = window.__ALTITUDE__;
       const { camera, renderer } = engine;
       const gl = renderer.getContext();
       // Hold the view over open water. Only advance the environment, leaving the pilot paused.
@@ -490,16 +490,16 @@ test.describe('Çizim yükü', () => {
         return pixels;
       };
       const ocean = world.water.getObjectByName('Ocean');
-      world.follow(camera.position, camera, true, 0);
+      world.follow(camera.position, camera, QUALITY.low, 0);
       const flat = ocean.geometry;
-      world.follow(camera.position, camera, false, 0);
+      world.follow(camera.position, camera, QUALITY.medium, 0);
       const start = pixelsAtSea();
-      world.follow(camera.position, camera, false, 0);
+      world.follow(camera.position, camera, QUALITY.medium, 0);
       const still = pixelsAtSea();
       // Keep the shader, lighting and simulation time identical. Only swap the grid.
       ocean.geometry = flat;
       const level = pixelsAtSea();
-      world.follow(camera.position, camera, false, 0.5);
+      world.follow(camera.position, camera, QUALITY.medium, 0.5);
       const moved = pixelsAtSea();
       return {
         displaced: start.some((value, i) => Math.abs(value - level[i]) > 2),
@@ -522,7 +522,7 @@ test.describe('Çizim yükü', () => {
       '3B bulutlar HDR gerektirir',
     );
     const samples = await page.evaluate(() => {
-      const { engine, world } = window.__ALTITUDE__;
+      const { engine, world, QUALITY } = window.__ALTITUDE__;
       const { camera, renderer } = engine;
       const gl = renderer.getContext();
       const { mesh } = world.clouds;
@@ -543,7 +543,7 @@ test.describe('Çizim yükü', () => {
       function sample(y, slope) {
         camera.position.set(-1300, y, 1200);
         camera.lookAt(-800, y + slope, 350);
-        world.follow(camera.position, camera, false, 0);
+        world.follow(camera.position, camera, QUALITY.medium, 0);
         const cloud = pixels();
         const paused = pixels();
         mesh.layers.disable(0);
@@ -620,6 +620,16 @@ test.describe('Çizim yükü', () => {
       });
       await power.click();
       expect(await output()).toEqual(initial);
+    }
+    // Higher levels enlarge the same buffers. Returning must not leave any behind.
+    await page.getByRole('button', { name: 'Ayarlar' }).click();
+    for (const [level, atlas] of [
+      ['ultra', [6144, 3072]],
+      ['high', [5120, 2560]],
+      ['medium', initial.atlas],
+    ]) {
+      await page.locator('#quality').selectOption(level);
+      expect(await output()).toEqual({ ...initial, atlas });
     }
   });
 

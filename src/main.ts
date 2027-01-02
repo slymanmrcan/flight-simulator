@@ -7,7 +7,9 @@ import { FlightAudio } from '@/audio/FlightAudio';
 import { ChaseCamera, type CameraView } from '@/camera/ChaseCamera';
 import { FlightControls } from '@/controls/FlightControls';
 import { GamepadInput } from '@/controls/GamepadInput';
+import { AdaptiveQuality } from '@/core/AdaptiveQuality';
 import { Engine } from '@/core/Engine';
+import { AUTO_STEPS, QUALITY, SAVING_STEPS } from '@/core/quality';
 import { SimulationLoop } from '@/core/SimulationLoop';
 import { DebugOverlay } from '@/debug/DebugOverlay';
 import { createFlightScene } from '@/environment/FlightScene';
@@ -140,6 +142,9 @@ async function bootstrap() {
   let parent: Panel = null;
   const inMenu = () => panel === 'menu' || parent === 'menu';
   let powerSaving = preferences.powerSaving ?? touch;
+  const adaptive = new AdaptiveQuality(0);
+  let quality = QUALITY.medium;
+  let qualityScale = 1;
   const { weather } = world;
   function sampleControls(dt: number, state: Readonly<FlightState>) {
     weather.update(sim.stats.simTime, state);
@@ -148,7 +153,7 @@ async function bootstrap() {
   }
   function updateRain(state: Readonly<FlightState>, dt: number) {
     const canopy = active === 'poyraz' || active === 'simsek';
-    world.rain.update(state, weather, dt, chase.cockpit, canopy, powerSaving);
+    world.rain.update(state, weather, dt, chase.cockpit, canopy, quality);
   }
   hud.bindWeather((id) => {
     const state = sim.getPhysicsState();
@@ -172,13 +177,13 @@ async function bootstrap() {
     chase.cycle(step);
     showView();
   }
-  /** Redraw the paused flight after a camera setting changes in the menu. */
-  function previewCamera() {
+  /** Redraw the paused flight after a camera or quality setting changes in the menu. */
+  function preview() {
     // The main menu keeps drawing its own view of the apron.
     if (inMenu()) return;
     const state = sim.getInterpolatedState();
     chase.update(state, 0);
-    world.follow(state.position, engine.camera, powerSaving, 0);
+    world.follow(state.position, engine.camera, quality, 0);
     updateRain(state, 0);
     engine.draw();
   }
@@ -186,13 +191,13 @@ async function bootstrap() {
     (view: CameraView) => {
       chase.setView(view);
       showView();
-      previewCamera();
+      preview();
     },
     (degrees) => {
       chase.setFov(degrees);
       preferences.fov = degrees;
       savePreferences(preferences);
-      previewCamera();
+      preview();
     },
   );
   chase.setFov(preferences.fov);
@@ -210,13 +215,31 @@ async function bootstrap() {
   hud.bindSwitches(setSwitch);
   setSwitch('assisted', preferences.assisted);
   const releaseTouch = touch ? attachTouchControls(hud.root, controls, () => cycleCamera()) : null;
-  function setPowerSaving(enabled: boolean) {
-    powerSaving = enabled;
-    world.time.setShadowQuality(enabled);
-    engine.setPowerSaving(enabled);
-    hud.setPowerSaving(enabled);
+  /** Null when the pilot has fixed a level. Power saving always adapts, within its own range. */
+  const qualitySteps = () =>
+    powerSaving ? SAVING_STEPS : preferences.quality === 'auto' ? AUTO_STEPS : null;
+  function applyQuality() {
+    const [id, scale] = qualitySteps()?.[adaptive.step] ?? [
+      preferences.quality as keyof typeof QUALITY,
+      1,
+    ];
+    quality = QUALITY[id];
+    qualityScale = scale;
+    world.setQuality(quality);
+    engine.setQuality(quality, scale, powerSaving);
+    hud.setQuality(preferences.quality, quality.label, scale, powerSaving);
   }
-  setPowerSaving(powerSaving);
+  function chooseQuality() {
+    adaptive.reset((qualitySteps()?.length ?? 1) - 1);
+    applyQuality();
+  }
+  chooseQuality();
+  hud.bindQuality((choice) => {
+    preferences.quality = choice;
+    savePreferences(preferences);
+    chooseQuality();
+    preview();
+  });
   void prepareOffline(hud.root.querySelector('#offline')!);
 
   const activeCourse = () => (slalom?.root.visible ? slalom : undefined);
@@ -231,6 +254,8 @@ async function bootstrap() {
 
   function setPanel(next: Panel) {
     panel = next;
+    // Resuming or starting a flight may still build shaders and plant trees.
+    adaptive.settle(2);
     hud.root.classList.toggle('menu', inMenu());
     controls.releaseKeys();
     chase.zoomInput = 0;
@@ -395,9 +420,11 @@ async function bootstrap() {
         break;
       }
       case 'power':
-        setPowerSaving(!powerSaving);
+        powerSaving = !powerSaving;
         preferences.powerSaving = powerSaving;
         savePreferences(preferences);
+        chooseQuality();
+        preview();
         break;
       case 'main':
       case 'island':
@@ -568,6 +595,10 @@ async function bootstrap() {
   pad.listen();
 
   engine.onUpdate((ctx) => {
+    // A parked aircraft draws at half rate, which says nothing about the next flight.
+    const limited = ctx.targetFps < 60 && !powerSaving;
+    if (limited) adaptive.settle();
+    else if (qualitySteps() && adaptive.sample(ctx.frameDt, ctx.targetFps)) applyQuality();
     const state = sim.update(ctx.dt, sampleControls);
     engine.parked =
       state.onGround &&
@@ -586,7 +617,7 @@ async function bootstrap() {
     world.landing.update(aircraft.root, state.altitudeAGL);
     if (menu) {
       chase.showcase(state, ctx.elapsed);
-      world.follow(state.position, engine.camera, powerSaving, ctx.dt);
+      world.follow(state.position, engine.camera, quality, ctx.dt);
       return;
     }
     const assisted = controls.mode === 'ASSISTED';
@@ -596,7 +627,7 @@ async function bootstrap() {
       active === 'simsek' && !state.onGround && (!assisted || controls.maneuver === 'loop'),
       weather.turbulence,
     );
-    world.follow(state.position, engine.camera, powerSaving, dt);
+    world.follow(state.position, engine.camera, quality, dt);
     if (slalom?.root.visible && !panel) {
       slalom.update(state.position, sim.stats.simTime);
       if (!slalom.target) controls.allowManeuvers = true;
@@ -627,11 +658,15 @@ async function bootstrap() {
     debug.setExtra('Color', engine.hdrActive ? 'HDR 11/11/10 · ACES · sRGB' : 'ACES · sRGB');
     debug.setExtra('Effects', engine.effects);
     debug.setExtra(
+      'Quality',
+      `${qualitySteps() ? 'Otomatik · ' : ''}${quality.label} · %${Math.round(qualityScale * 100)} çözünürlük`,
+    );
+    debug.setExtra(
       'Clouds',
       weather.preset === 'clear'
         ? 'Açık'
         : world.clouds.mesh.visible
-          ? '3B · ⅓ çözünürlük'
+          ? `3B · 1/${world.clouds.divisor} çözünürlük`
           : 'Hafif',
     );
     debug.setExtra(
@@ -691,6 +726,8 @@ async function bootstrap() {
       airfieldEnv,
       world,
       debug,
+      adaptive,
+      QUALITY,
     };
   }
 }

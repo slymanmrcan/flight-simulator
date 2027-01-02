@@ -1,5 +1,6 @@
 import { fleet, type AircraftId } from '@/aircraft/fleet';
 import { FOV, VIEWS, type CameraView } from '@/camera/ChaseCamera';
+import { QUALITY, type QualityChoice } from '@/core/quality';
 import type { FlightControls } from '@/controls/FlightControls';
 import type { CrashReason, FlightState } from '@/physics/FlightDynamics';
 import type { createDaylight } from '@/environment/Daylight';
@@ -120,6 +121,13 @@ const weatherOptions = Object.entries(WEATHER)
   )
   .join('');
 
+const qualityOptions = [
+  ['auto', 'Otomatik'],
+  ...Object.entries(QUALITY).map(([id, { label }]) => [id, label]),
+]
+  .map(([id, label]) => `<option value="${id}">${label}</option>`)
+  .join('');
+
 const viewOptions = Object.entries(VIEWS)
   .map(([id, { label }]) => `<option value="${id}">${label}</option>`)
   .join('');
@@ -177,7 +185,7 @@ const template = `
         <button id="power-mode" class="switch" data-action="power" role="switch" aria-checked="false" aria-label="Tasarruf modu">
           <span>Tasarruf modu</span>
           <span id="recent-fps"></span>
-          <small id="render-limit">Dengeli · 60 FPS sınırı</small>
+          <small id="render-limit"></small>
           <i></i>
         </button>
         <label for="weather">Hava durumu</label>
@@ -197,6 +205,11 @@ const template = `
         <div id="sound-settings" hidden>
           <label for="sound-volume">Ses <output id="sound-level" for="sound-volume"></output></label>
           <input id="sound-volume" type="range" min="0" max="100" step="1">
+        </div>
+        <div id="quality-settings" hidden>
+          <label for="quality">Görüntü kalitesi</label>
+          <select id="quality">${qualityOptions}</select>
+          <output id="quality-now" for="quality"></output>
         </div>
         <div id="camera-settings" hidden>
           <label for="camera-view">Kamera</label>
@@ -445,11 +458,31 @@ export class FlightHud {
     button.innerHTML = audible ? soundOn : soundOff;
   }
 
-  setPowerSaving(enabled: boolean) {
-    this.fields['power-mode'].setAttribute('aria-checked', String(enabled));
+  bindQuality(onChange: (choice: QualityChoice) => void) {
+    const select = this.fields.quality as HTMLSelectElement;
+    select.onchange = () => onChange(select.value as QualityChoice);
+  }
+
+  /** Show the chosen level and, where it adapts, the one in use. */
+  setQuality(choice: QualityChoice, label: string, scale: number, saving: boolean) {
+    const select = this.fields.quality as HTMLSelectElement;
+    select.value = choice;
+    select.disabled = saving;
+    this.fields['power-mode'].setAttribute('aria-checked', String(saving));
+    const size = scale < 1 ? ` · %${Math.round(scale * 100)} çözünürlük` : '';
+    this.text(
+      'quality-now',
+      saving
+        ? 'Tasarruf modunda Düşük kullanılır'
+        : choice === 'auto'
+          ? `Şu an ${label}${size}`
+          : '',
+    );
     this.text(
       'render-limit',
-      enabled ? 'Düşük çözünürlük · 30 FPS sınırı' : 'Dengeli · 60 FPS sınırı',
+      saving
+        ? 'Düşük çözünürlük · 30 FPS sınırı'
+        : `${choice === 'auto' ? 'Otomatik kalite' : label + ' kalite'} · 60 FPS sınırı`,
     );
   }
 
@@ -521,6 +554,7 @@ export class FlightHud {
       show(this.fields['flight-settings'], choosing || which === 'settings');
       show(this.fields['sun-settings'], choosing || which === 'settings');
       show(this.fields['sound-settings'], choosing || which === 'settings');
+      show(this.fields['quality-settings'], which === 'settings');
       show(this.fields['camera-settings'], which === 'settings');
       show(this.fields.switches, which === 'settings');
       show(action('start'), which === 'menu');

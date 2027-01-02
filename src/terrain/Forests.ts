@@ -16,6 +16,7 @@ import {
   UniformsUtils,
 } from 'three';
 import { WORLD_RUNWAYS } from '@/airports/WorldRunways';
+import type { Quality } from '@/core/quality';
 import type { SkyUniforms } from '@/environment/Daylight';
 import { Biome, HALF, sample, STEP, STRIDE, type TerrainData } from '@/terrain/terrainData';
 import { wingHeightNear } from '@/terrain/TerrainEnvironment';
@@ -25,9 +26,7 @@ const TILE = 20 * STEP;
 const GROVES = 380;
 const MAX_TREES = 17;
 const RADIUS = 4;
-const CLOSE_RANGE = 350;
 const SHADOW_RANGE = 620;
-const DISTANCE_SPREAD = 0.48;
 const MARGIN = 60; // Grove radius plus the overhang of a crown.
 
 function randomStream(seed: number) {
@@ -107,6 +106,8 @@ function forestMaterial(light: SkyUniforms) {
       ...light,
       trees: { value: treeAtlas() },
       range: { value: 0 },
+      fade: { value: 0 },
+      crownRange: { value: 0 },
     },
     side: DoubleSide,
     alphaToCoverage: true,
@@ -115,7 +116,7 @@ function forestMaterial(light: SkyUniforms) {
       #include <fog_pars_vertex>
       attribute vec4 tree;
       attribute vec3 slopeRank;
-      uniform float range;
+      uniform float range, fade, crownRange;
       uniform vec3 sun;
       varying vec2 atlasUV;
       varying float tint;
@@ -136,9 +137,9 @@ function forestMaterial(light: SkyUniforms) {
         tint *= .72 + .56 * position.y + .58 * position.x * dot(axis, sun.xz);
         // Neighbours in a grove share almost the same rank. Stagger their fades
         // within the CPU draw range, keeping each trunk at its planted height.
-        float limit = range * (1. - ${DISTANCE_SPREAD} * slopeRank.z - .12 * variation.z);
+        float limit = range * (1. - fade * slopeRank.z - .12 * variation.z);
         coverage = 1. - smoothstep(.68 * limit, limit, d);
-        if (position.z != 0.) coverage *= 1. - smoothstep(180., ${CLOSE_RANGE}.0, d);
+        if (position.z != 0.) coverage *= 1. - smoothstep(.514 * crownRange, crownRange, d);
         if (coverage <= 0.) {
           gl_Position = vec4(2., 2., 2., 1.);
           return;
@@ -180,7 +181,7 @@ function forestMaterial(light: SkyUniforms) {
 }
 
 // Reuse the canopy alpha on the existing contact quad. Keep the thousands of
-// forest instances out of both shadow cascades and omit the quad in eco mode.
+// forest instances out of both shadow cascades and omit the quad at low quality.
 function contactMaterial(light: SkyUniforms, trees: DataTexture) {
   return new ShaderMaterial({
     uniforms: { sun: light.sun, trees: { value: trees } },
@@ -341,7 +342,7 @@ export function createForests(
     }
   }
 
-  // Only trees in the current draw range count, so the thinned eco forest never
+  // Only trees in the current draw range count, so a thinned forest never
   // hides an obstacle. A wing touches solid crown well inside the leafy outline.
   function strike(left: Readonly<Vec3>, right: Readonly<Vec3>): boolean {
     const low = Math.min(left.y, right.y);
@@ -375,9 +376,11 @@ export function createForests(
   return {
     root,
     strike,
-    update(position: Readonly<Vec3>, eco: boolean) {
-      const range = eco ? 1950 : 3050;
+    update(position: Readonly<Vec3>, quality: Quality) {
+      const { treeRange: range, treeFade, treeDensity, crownRange, rich } = quality;
       material.uniforms.range.value = range;
+      material.uniforms.fade.value = treeFade;
+      material.uniforms.crownRange.value = crownRange;
       const cx = Math.floor(position.x / TILE);
       const cz = Math.floor(position.z / TILE);
       for (let z = cz - RADIUS; z <= cz + RADIUS; z++) {
@@ -401,10 +404,10 @@ export function createForests(
           if (near >= range) continue;
           mesh.visible = true;
           // Keep the cheap ground shadow a little longer than the two extra crown cards.
-          const crown = near < CLOSE_RANGE ? 18 : 6;
+          const crown = near < crownRange ? 18 : 6;
           mesh.geometry.groups[0].count = crown;
-          mesh.geometry.setDrawRange(0, !eco && near < SHADOW_RANGE ? 24 : crown);
-          const density = Math.min(eco ? 0.65 : 1, (1 - near / range) / DISTANCE_SPREAD + 0.01);
+          mesh.geometry.setDrawRange(0, rich && near < SHADOW_RANGE ? 24 : crown);
+          const density = Math.min(treeDensity, (1 - near / range) / treeFade + 0.01);
           mesh.geometry.instanceCount = Math.ceil(tile.count * density);
         }
       }

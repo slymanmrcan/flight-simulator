@@ -122,12 +122,19 @@ describe('ground proximity', () => {
 describe('preferences', () => {
   it('keeps valid choices and ignores damaged or unknown ones', () => {
     const fresh = parsePreferences(null);
-    expect(fresh).toMatchObject({ aircraft: 'c172', volume: 65, powerSaving: null, fov: 46 });
+    expect(fresh).toMatchObject({ volume: 65, powerSaving: null, quality: 'auto', fov: 46 });
     expect(parsePreferences('{broken')).toEqual(fresh);
     expect(parsePreferences('7')).toEqual(fresh);
-    const odd = { aircraft: 'toString', volume: 900, fov: 'wide', minimap: 0, other: 1 };
+    const odd = { aircraft: 'toString', volume: 900, fov: 'wide', minimap: 0, quality: 'best' };
     expect(parsePreferences(JSON.stringify(odd))).toEqual(fresh);
-    const chosen = { ...fresh, aircraft: 'toros', volume: 0, fov: 60, hints: false };
+    const chosen = {
+      ...fresh,
+      aircraft: 'toros',
+      volume: 0,
+      fov: 60,
+      quality: 'high',
+      hints: false,
+    };
     expect(parsePreferences(JSON.stringify(chosen))).toEqual(chosen);
   });
 });

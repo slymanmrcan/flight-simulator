@@ -16,11 +16,14 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { QUALITY, type Quality } from '@/core/quality';
 import type { SkyUniforms } from './Daylight';
 import { WEATHER, type WeatherId } from './Weather';
 import { WEATHER_SIZE, VOLUME_SIZE, type cloudNoise } from './cloudNoise';
 
 export const CLOUD_SPAN = 24000;
+/** Samples taken at once when there is no history, so that a cut never shows their pattern. */
+const WARM_UP = 8;
 const BASE = 1570;
 const TOP = 3200;
 
@@ -104,7 +107,8 @@ const march = `
       vec2 uv = prev.xy/prev.w*.5+.5;
       if (prev.w>0. && all(greaterThan(uv,vec2(0.))) && all(lessThan(uv,vec2(1.)))) {
         vec4 old = textureLod(history,uv,0.);
-        cloud = mix(cloud,old,.88);
+        // Average the first samples evenly, then fade older ones out.
+        cloud = mix(cloud,old,min(.88,frame/(frame+1.)));
       }
     }
     gl_FragColor = cloud;
@@ -129,6 +133,7 @@ export function createClouds(light: SkyUniforms, noise: ReturnType<typeof cloudN
     volumetric: { value: false },
     cloudCover: { value: 0 },
   };
+  let divisor = QUALITY.medium.cloudDivisor;
   const target = () => new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
   let read = target(),
     write = target();
@@ -246,8 +251,14 @@ export function createClouds(light: SkyUniforms, noise: ReturnType<typeof cloudN
       offset.x = (offset.x - dt * (east ? east * 1.5 : 8)) % CLOUD_SPAN;
       offset.y = (offset.y - dt * (south ? south * 1.5 : -3)) % CLOUD_SPAN;
     },
+    setQuality({ cloudDivisor }: Quality) {
+      divisor = cloudDivisor;
+    },
+    get divisor() {
+      return divisor;
+    },
     render(renderer: WebGLRenderer, camera: Camera) {
-      // Only the balanced HDR path has a floating-point render target.
+      // Only the HDR path has a floating-point render target.
       const hdr = renderer.getRenderTarget();
       mesh.visible = uniforms.volumetric.value = !!hdr && uniforms.cloudCover.value >= 0;
       if (!hdr) {
@@ -258,15 +269,14 @@ export function createClouds(light: SkyUniforms, noise: ReturnType<typeof cloudN
         return;
       }
       if (!mesh.visible) return;
-      const w = Math.ceil(hdr.width / 3),
-        h = Math.ceil(hdr.height / 3);
+      const w = Math.ceil(hdr.width / divisor),
+        h = Math.ceil(hdr.height / divisor);
       eye.setFromMatrixPosition(camera.matrixWorld);
       view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       drift.subVectors(offset, previousOffset);
       const sun = light.sun.value;
-      if (read.width !== w || read.height !== h) {
+      if (read.width === 1) {
         read.setSize(w, h);
-        write.setSize(w, h);
         renderer.initRenderTarget(read);
         frame.value = 0;
       }
@@ -283,17 +293,24 @@ export function createClouds(light: SkyUniforms, noise: ReturnType<typeof cloudN
         .copy(camera.matrixWorld)
         .setPosition(0, 0, 0)
         .multiply(camera.projectionMatrixInverse);
-      history.value = read.texture;
-      renderer.setRenderTarget(write);
-      pass.render(renderer);
+      for (let passes = frame.value ? 1 : WARM_UP; passes; passes--) {
+        // The history is sampled by position. It may still have its size from before a
+        // change in quality, which keeps the clouds smooth through an automatic step.
+        write.setSize(w, h);
+        history.value = read.texture;
+        renderer.setRenderTarget(write);
+        pass.render(renderer);
+        result.value = write.texture;
+        [read, write] = [write, read];
+        previousView.copy(view);
+        drift.set(0, 0);
+        // Wrap well past the warm-up, where the blend no longer depends on the count.
+        frame.value = frame.value < 256 ? frame.value + 1 : WARM_UP;
+      }
       renderer.setRenderTarget(hdr);
-      result.value = write.texture;
-      [read, write] = [write, read];
-      previousView.copy(view);
       previousEye.copy(eye);
       previousSun.copy(sun);
       previousOffset.copy(offset);
-      frame.value = (frame.value % 256) + 1;
     },
   };
 }

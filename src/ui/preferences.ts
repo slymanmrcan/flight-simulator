@@ -1,5 +1,6 @@
 import { fleet, type AircraftId } from '@/aircraft/fleet';
 import { FOV } from '@/camera/ChaseCamera';
+import { QUALITY, type QualityChoice } from '@/core/quality';
 
 /** Choices kept between visits. Weather, time and the route start fresh every time. */
 export interface Preferences {
@@ -8,6 +9,7 @@ export interface Preferences {
   volume: number;
   /** Null until the pilot chooses, so phones and computers keep their own default. */
   powerSaving: boolean | null;
+  quality: QualityChoice;
   fov: number;
   minimap: boolean;
   hints: boolean;
@@ -21,6 +23,7 @@ const defaults: Preferences = {
   assisted: true,
   volume: 65,
   powerSaving: null,
+  quality: 'auto',
   fov: FOV.initial,
   minimap: true,
   hints: true,
@@ -47,6 +50,8 @@ export function parsePreferences(text: string | null): Preferences {
   if (inRange(saved.fov, FOV.min, FOV.max)) result.fov = Math.round(saved.fov);
   if (typeof saved.aircraft === 'string' && Object.hasOwn(fleet, saved.aircraft))
     result.aircraft = saved.aircraft as AircraftId;
+  if (typeof saved.quality === 'string' && Object.hasOwn(QUALITY, saved.quality))
+    result.quality = saved.quality as QualityChoice;
   return result;
 }
 

@@ -1,5 +1,6 @@
 import { beforeAll, expect, it, vi } from 'vitest';
 import type { InstancedBufferGeometry, Mesh } from 'three';
+import { QUALITY } from '@/core/quality';
 import { fleet, type AircraftId } from '@/aircraft/fleet';
 import { aircraftModel } from '@/aircraft/c172/c172Model';
 import { FlightControls } from '@/controls/FlightControls';
@@ -127,7 +128,7 @@ it('collides with the trees on screen, not with open air above or beside them', 
     createDaylight().uniforms,
   );
   const eye = { x: 2900, y: 250, z: 2200 };
-  forests.update(eye, false);
+  forests.update(eye, QUALITY.medium);
   const meshes = forests.root.children as Mesh<InstancedBufferGeometry>[];
   const trees = meshes
     .filter((m) => m.visible)

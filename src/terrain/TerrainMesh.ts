@@ -15,13 +15,13 @@ import {
   type PerspectiveCamera,
   type Texture,
 } from 'three';
+import { QUALITY, type Quality } from '@/core/quality';
 import { CLOUD_SPAN, type CloudUniforms } from '@/environment/Clouds';
 import type { SkyUniforms } from '@/environment/Daylight';
 import { FIELDS_M } from '@/environment/FlightGround';
 import { GRID, HALF, STEP, STRIDE, type BakedTerrain } from '@/terrain/terrainData';
 
 const CELLS = 16;
-const MAX_DISTANCE = 16000;
 // Wet sand below sea level stays visible up to the drawn waterline.
 const SEABED = -4;
 interface Tile {
@@ -74,7 +74,8 @@ export function createTerrainMesh(
   paint.minFilter = LinearMipmapLinearFilter;
   paint.magFilter = LinearFilter;
   paint.needsUpdate = true;
-  const split = { value: 2.7 };
+  const split = { value: QUALITY.medium.terrainSplit };
+  let range = QUALITY.medium.terrainRange;
   const balanced = { value: true };
   const material = new MeshStandardMaterial({ polygonOffset: true, polygonOffsetUnits: 4 });
   material.onBeforeCompile = (shader) => {
@@ -274,7 +275,7 @@ export function createTerrainMesh(
     const dx = Math.max(0, box.min.x - eye.x, eye.x - box.max.x);
     const dz = Math.max(0, box.min.z - eye.z, eye.z - box.max.z);
     const dist2 = dx * dx + dz * dz;
-    if (dist2 > MAX_DISTANCE * MAX_DISTANCE) return;
+    if (dist2 > range * range) return;
     if (tile.children.length && dist2 < (tile.size * split.value) ** 2) {
       for (const child of tile.children) visit(child);
     } else {
@@ -288,13 +289,14 @@ export function createTerrainMesh(
   }
   return {
     mesh,
-    update(camera: PerspectiveCamera, eco: boolean) {
+    update(camera: PerspectiveCamera, quality: Quality) {
       camera.updateMatrixWorld();
       projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(projection);
       eye.copy(camera.position);
-      split.value = eco ? 2.05 : 2.7;
-      balanced.value = !eco;
+      split.value = quality.terrainSplit;
+      range = quality.terrainRange;
+      balanced.value = quality.rich;
       mesh.count = 0;
       changed = false;
       visit(root);
