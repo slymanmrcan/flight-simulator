@@ -782,3 +782,24 @@ Tip denetimi, ESLint, Prettier, üretim derlemesi, 137 Vitest ve `--workers=1` i
 **Sınırlar** — Yeni senaryolar yalnız C172 ile uçar. Bellek telefonda ölçülmedi. Tarayıcı testlerinin tamamı artık yaklaşık 9,5 dakika sürüyor, bunun 4,3 dakikası meydan turu.
 
 **Sıradaki** — 5.3 Zorunlu ekran görüntüleri ve görsel inceleme.
+
+## 2027-01-02 — 5.3 Zorunlu ekran görüntüleri ve görsel inceleme
+
+`scripts/screenshots.mjs` yedi zorunlu görüntüyü her seferinde aynı konum, saat ve gazla çeker. İncelemede bulunan kusurlar ve düzeltmeleri:
+
+- **Köşeli kıyı.** Su çizgisi 40 m'lik arazi üçgenlerini izliyordu. Artık aynı derinlik verisinin yumuşatılmış eğrisini izler, altındaki ıslak kum görünür. Uzakta kara ile denizin birbirine karıştığı çizgili alanlar da bu yolla kalktı.
+- **Noktalı uzak ağaçlar.** Ağaçlar noktalı desenle belirip kayboluyordu. Geçiş artık çoklu örnekleme kapsamasıyla yapılır, ağaçlar tam boyda kalır.
+- **Kamuflaj gibi kayalar.** Açık ve koyu taş arasındaki kontrast azaltıldı, ince doku eklendi.
+- **Gökyüzü.** İnce yüksek bulutlardaki tekrar eden çizgiler kırıldı. Üst sınırda düz kesilen bulutlar yuvarlandı.
+- **Göl.** Tek renk yüzeye rüzgâr izleri, bulut gölgesi ve bulut yansıması eklendi.
+- **Gün batımı.** Güneş almayan kara neredeyse siyahtı, gökyüzünden gelen dolgu ışığı artırıldı.
+- **C172 ve Toros ST kanadı.** Gövde üstündeki orta parçanın sol yarısında yüzey yönü tersti, üzerine gövde altı gölgesi de boyanmıştı. Parça tek gövde olarak yeniden kuruldu.
+- **Uçak gölgesi.** Dengeli modda gölge haritası kademe başına 1280² yerine 2048².
+- **Kokpit.** Hız göstergesinde üst üste binen yazı göbeğin altına indi, direğin kestiği tescil plakası kaydırıldı.
+- **Meydan çimi.** Tarlalarla arasındaki düz kenar yumuşatıldı.
+
+**Doğrulama** — Tip denetimi, ESLint, Prettier (`src`, `scripts`), üretim derlemesi, 225 Vitest ve `--workers=1` ile 36 Chromium testi geçti. Çevrimdışı telefon testi geçti. Dört uçak ve tasarruf modu gözle kontrol edildi. GPU ölçümleri `docs/TEST_REPORT.md` dosyasında. Çevrimdışı paket gzip ile yaklaşık 945 kB.
+
+**Sınırlar** — Fizik su sınırını hâlâ arazi üçgenlerinden okur. Çizilen su çizgisi buna göre birkaç metre denize kayabilir, bu şeride inen uçak suya çarpmış sayılır. Alçak güneşte uçak gölgesinin kenarında yakından bakınca ince dişler seçilir. Çoklu örnekleme olmayan cihazlarda uzak ağaçlar kademeli değil birden görünür, bu yol gözle incelenmedi. Fiziksel telefon denenmedi.
+
+**Sıradaki** — 5.4 Profilleme, adaptif kalite ve bellek kontrolü.

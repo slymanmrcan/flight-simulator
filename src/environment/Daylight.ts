@@ -30,12 +30,13 @@ export function createDaylight() {
   sun.shadow.camera.layers.enable(SHADOW_ONLY_LAYER);
   // SunLight fits two overlapping, texel-snapped frusta in a single atlas.
   // Keep both local to the aircraft instead of spanning the 60 km far plane.
-  // At grazing angles a wider filter starts sampling the wing's own surface.
-  sun.shadow.radius = 0.82;
   sun.shadow.normalBias = 0.067;
   function setShadowQuality(eco: boolean) {
-    const resolution = eco ? 768 : 1280;
+    const resolution = eco ? 768 : 2048;
     sun.shadow.mapSize.set(resolution, resolution);
+    // In texels, about the same width on the ground in both modes. At grazing
+    // angles a wider filter starts sampling the wing's own surface.
+    sun.shadow.radius = eco ? 0.82 : 1.3;
     sun.shadow.camera.far = eco ? 100 : 172;
     sun.shadow.bias = eco ? -0.00012 : -0.00007;
   }
@@ -95,7 +96,8 @@ export function createDaylight() {
     // Keep skylight on shaded slopes cool as the direct sun warms up.
     ambient.color.copy(shadeColor).lerp(eveningShade, sunset);
     ambient.groundColor.setHex(0x978468);
-    ambient.intensity = 0.21 + day * (1.1 + shade * 0.42);
+    // The bright dusk sky still fills the ground once the sun is too low to reach it.
+    ambient.intensity = 0.21 + day * (1.1 + shade * 0.42) + sunset * 0.8;
     sun.color.copy(uniforms.sunTint.value);
     sun.intensity = 4.5 * fade(0, 0.18, h);
     // At night the same light and shadow map serve as moonlight.

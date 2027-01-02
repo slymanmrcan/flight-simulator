@@ -366,7 +366,11 @@ export function createAircraftVisual(
     if (sport) {
       panels.push(foil([rootSection, inboard, joint, end], 0, 0.748));
     } else {
-      fixed(foil([rootSection, inboard], 0, 0.748).scale(side, 1, 1), wing);
+      // One piece across the cabin. A mirrored half would turn its normals inside out.
+      if (side > 0) {
+        const port: Section = [-inboard[0], leading, leading + chord, y, 0.124];
+        fixed(foil([port, inboard], 0, 0.748), wing);
+      }
       const rib: Section = [inboard[0], leading, leading + chord, y, 0];
       panels.push(foil([rib, inboard], 0, 0.748), foil([inboard, joint, end], 0, 0.748));
     }

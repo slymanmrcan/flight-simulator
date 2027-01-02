@@ -109,6 +109,7 @@ function forestMaterial(light: SkyUniforms) {
       range: { value: 0 },
     },
     side: DoubleSide,
+    alphaToCoverage: true,
     fog: true,
     vertexShader: `
       #include <fog_pars_vertex>
@@ -161,10 +162,15 @@ function forestMaterial(light: SkyUniforms) {
       varying float coverage;
       void main() {
         vec4 leaf = texture2D(trees, atlasUV);
-        // Screen-door fade keeps depth writes and needs no transparent sorting.
-        float threshold = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584))));
-        if (leaf.a < .4 || coverage <= threshold) discard;
-        gl_FragColor = vec4(leaf.rgb * skylight * (tint / max(.67, leaf.a)), 1.);
+        // Multisample coverage softens the leaves and fades whole trees in at their full
+        // height. It keeps depth writes, needs no sorting and, unlike a dither, leaves no
+        // dots on distant crowns. Averaged mips lose alpha, so raise it with the distance.
+        vec2 texel = atlasUV * vec2(512., 256.);
+        float lod = max(0., log2(max(length(dFdx(texel)), length(dFdy(texel)))));
+        float a = leaf.a * (1. + .17 * lod);
+        a = clamp((a - .4) / max(fwidth(a), .0001) + .5, 0., 1.) * coverage;
+        if (a < .1) discard;
+        gl_FragColor = vec4(leaf.rgb * skylight * (tint / max(.67, leaf.a)), a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>

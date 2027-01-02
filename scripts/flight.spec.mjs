@@ -601,7 +601,7 @@ test.describe('Çizim yükü', () => {
       canvas: true,
       error: 0,
       cascades: 2,
-      atlas: [2560, 1280],
+      atlas: [4096, 2048],
     });
     await page.setViewportSize({ width: 600, height: 375 });
     await expect.poll(() => page.locator('#app canvas').evaluate((c) => c.width)).toBe(1200);

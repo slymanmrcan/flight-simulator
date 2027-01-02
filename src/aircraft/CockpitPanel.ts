@@ -157,8 +157,8 @@ function panelPaint(id: AircraftId) {
     }
     for (let x = 25; x < 1920; x += 170) screw(c, x, 18);
     for (const x of columns.slice(0, 3)) screw(c, x, 515);
-    box(c, 52, 42, 126, 60, 5, '#121719');
-    text(c, fleet[id].registration, 115, 73, 24);
+    box(c, 78, 42, 110, 60, 5, '#121719');
+    text(c, fleet[id].registration, 133, 73, 23);
     for (const y of [189, 361]) {
       disc(c, 115, y, 61, '#16191c');
       disc(c, 115, y, 57, '#858887');
@@ -177,8 +177,9 @@ function panelPaint(id: AircraftId) {
       arc(c, 87, 120, 124, 14, '#ff4e34');
       arc(c, 78, -88, -18, 5, white);
       scale(c, -150, 300, 40, 4, 20);
-      text(c, 'AIRSPEED', 0, -32, 14);
-      text(c, 'KNOTS', 0, 31, 14);
+      // Below the hub, clear of the needle at cruise speed.
+      text(c, 'AIRSPEED', 0, 25, 12);
+      text(c, 'KNOTS', 0, 40, 12);
     });
     // The gyro cards sit just behind these openings. Fixed reference marks
     // stay on the front pane as the aircraft banks and changes heading.

@@ -2,6 +2,35 @@
 
 Yalnızca çalıştırılan testlerin sonuçları yazılır. Kriterler `TEST_PLAN.md` dosyasında.
 
+## 2027-01-02 — 5.3 Ekran görüntüleri ve görsel inceleme
+
+| Kontrol | Sonuç |
+|---|---|
+| `node scripts/screenshots.mjs` | 7/7 görüntü |
+| Playwright Chromium, `--workers=1` | 36/36 geçti, 9,3 dk |
+| Vitest | 225/225 geçti |
+| Üretim derlemesi ve `node scripts/offline.mjs` | Geçti |
+
+İlk tarayıcı turunda uzak ağaçların boyunu sınayan test kaldı (35/36), ağaç geçişi düzeltilip paketin tamamı yeniden çalıştırıldı. Bir Vitest turunda, başka programlar işlemciyi doldururken 7 uzun test 5 saniyelik süre sınırını aştı. Yapay yükle aynı sayıda zaman aşımı yeniden üretildi, hiçbirinde yanlış sonuç yoktu.
+
+Yedi görüntü 1920×1080 çekildi: pist, kıyı, vadi, bulut, gün batımı, kokpit ve yaklaşma. Betik konsol hatası, ağ hatası veya kaza görmedi. Bulunan kusurlar ve düzeltmeler `DEVELOPMENT_LOG.md` dosyasında.
+
+### GPU süresi
+
+Apple M4, Chromium, `node scripts/terrain-bench.mjs --gpu --sea`. Ortanca değerler, ms. Ölçüm, ağaç geçişinin son hâlinden önceki sürümle yapıldı.
+
+| Rota (dengeli, 1920×1200) | Önce | Sonra |
+|---|---|---|
+| Park | 4,88 | 4,86 |
+| Slalom | 4,03 | 4,26 |
+| Kıyı | 4,60 | 4,06 |
+| Göl | 4,90 | 4,15 |
+| Dağ | 4,72 | 4,18 |
+| Orman | 5,58 | 4,68 |
+| Kumsal | 5,10 | 4,47 |
+
+Uçuş görünümleri 60, park ve tasarruf 30 FPS'te kaldı. Tek turluk ölçümde farkların çoğu ölçüm oynaması sayılmalı, hızlanma iddiası yok. Aynı turda tasarruf modunda orman 1,70'ten 2,68 ms'ye çıktı. Sabit kamerada üç tekrarla, ağaç geçişinin son hâliyle bakılınca artış görülmedi: orman 1,60–1,84 → 1,56–1,88 ms, kıyı 1,56–1,80 → 1,22–1,58 ms, göl 1,50–1,77 → 1,31–1,72 ms.
+
 ## 2027-01-02 — 5.2 Tarayıcı senaryoları
 
 | Kontrol | Sonuç |

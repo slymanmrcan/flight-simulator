@@ -89,8 +89,22 @@ const waves = `
     vec2 uv = (p+${HALF + STEP / 2}.0)/${STRIDE * STEP}.0;
     return textureLod(bathymetry,uv,0.).r*(255./8.)-2.;
   }
+  // Cubic B-spline of the same survey, so the contours curve across grid cells.
+  float smoothDepthAt(vec2 p) {
+    vec2 q = (p+${HALF}.0)/${STEP}.0;
+    vec2 i = floor(q), f = q-i;
+    vec2 w0 = (1.-f)*(1.-f)*(1.-f)/6.;
+    vec2 w1 = 2./3.-.5*f*f*(2.-f);
+    vec2 w3 = f*f*f/6.;
+    vec2 w2 = 1.-w0-w1-w3;
+    vec2 low = (i-1.+w1/(w0+w1))*${STEP}.0-${HALF}.0;
+    vec2 high = (i+1.+w3/(w2+w3))*${STEP}.0-${HALF}.0;
+    vec2 g = w0+w1;
+    return mix(mix(depthAt(high),depthAt(vec2(low.x,high.y)),g.x),
+               mix(depthAt(vec2(high.x,low.y)),depthAt(low),g.x),g.y);
+  }
+  uniform sampler2D weather;
   #ifdef OCEAN
-    uniform sampler2D weather;
     const vec4 cycles = vec4(37.,49.,67.,85.);
     const vec4 omega = cycles*(6.2831853/256.);
     const vec4 k = omega*omega/9.81;
@@ -171,6 +185,18 @@ export function createWater(
       vec3 eye=normalize(cameraPosition-waterPosition);
       float dist=distance(cameraPosition,waterPosition);
       float depth=depthAt(p);
+      #ifdef OCEAN
+        // The ground is made of 40 m triangles. Draw the waterline along the smooth
+        // contour instead and let the wet sand below show up to it.
+        if (depth<9.) depth=smoothDepthAt(p);
+        float shoreline=depth-.95
+          +(texture2D(detail,p/610.).g-.5)*1.1+(texture2D(detail,p.yx/97.).g-.5)*.5
+          +.16*sin(6.2831853*(phase*32.+p.x*.0021+p.y*.0017));
+        float cut=clamp(shoreline/max(fwidth(shoreline),.0001)+.5,0.,1.);
+        if (cut<.02) discard;
+        diffuseColor.a=cut;
+        depth=max(0.,shoreline);
+      #endif
       vec4 swell=texture2D(detail,p*vec2(.0019,.0057)+phase*vec2(-2.,3.))-.5;
       mat2 wind=mat2(.8,.6,-.6,.8);
       vec4 ripple=texture2D(detail,(wind*p)*vec2(.006,.019)+phase*vec2(1.,-5.))-.5;
@@ -214,7 +240,14 @@ export function createWater(
           foam = max(foam,min(1.,surf)*(1.-smoothstep(.9,5.,depth))*(1.-smoothstep(900.,2600.,dist)));
         }
       #else
-        slope *= .42;
+        // Gusts roughen a lake in drifting patches and leave calm lanes between them.
+        float gust=smoothstep(.2,.8,texture2D(detail,(wind*p)*vec2(.00031,.00074)+phase*vec2(1.,-2.)).g
+          +.16*swell.g);
+        slope *= .2+.62*gust;
+        if (volumetric && sun.y>.06) {
+          vec2 shadow = p+cloudOffset+sun.xz*(2050./sun.y);
+          shade -= .36*smoothstep(.52,.75,textureLod(weather,shadow/${CLOUD_SPAN}.,0.).r+cloudCover)*smoothstep(.06,.24,sun.y);
+        }
       #endif
       vec3 wave=normalize(vec3(slope.x,1.,slope.y));
       vec3 reflected=reflect(-eye,wave);
@@ -235,16 +268,16 @@ export function createWater(
       water=mix(water,bed,1.-smoothstep(0.,4.,depth));
       water *= skylight*(1.+.32*swell.g+.2*ripple.g+.25*wave.z)*shade;
       vec3 sky=mix(horizonTint*1.28,vec3(.095,.27,.54)*skylight,smoothstep(.0,.65,reflected.y));
+      if (balanced) {
+        // Approximate the cloud reflection from the same moving weather map.
+        vec2 uv=(p+cloudOffset+reflected.xz*(2050./max(.08,reflected.y)))/${CLOUD_SPAN}.;
+        float bank = smoothstep(.54,.8,textureLod(weather,uv,0.).r+cloudCover)*smoothstep(.08,.36,reflected.y);
+        sky=mix(sky,vec3(.78,.81,.86)*skylight,bank*.6*daylight);
+      }
       #ifdef OCEAN
-        if (balanced) {
-          // Approximate the cloud reflection from the same moving weather map.
-          vec2 uv=(p+cloudOffset+reflected.xz*(2050./max(.08,reflected.y)))/${CLOUD_SPAN}.;
-          float bank = smoothstep(.54,.8,textureLod(weather,uv,0.).r+cloudCover)*smoothstep(.08,.36,reflected.y);
-          sky=mix(sky,vec3(.78,.81,.86)*skylight,bank*.6*daylight);
-        }
         float fresnel=.022+.9*pow(grazing,5.);
       #else
-        float fresnel=.035+.82*pow(grazing,4.);
+        float fresnel=(.035+.82*pow(grazing,4.))*mix(1.,.56,gust);
       #endif
       diffuseColor.rgb=mix(water,sky,fresnel);
       float spec=clamp(dot(reflected,sun),0.,1.);
@@ -260,7 +293,8 @@ export function createWater(
   };
   const root = new Group();
   root.name = 'Water';
-  const oceanMaterial = new MeshBasicMaterial();
+  // Coverage instead of blending keeps the ocean in the opaque pass.
+  const oceanMaterial = new MeshBasicMaterial({ alphaToCoverage: true });
   oceanMaterial.defines = { OCEAN: 1 };
   oceanMaterial.onBeforeCompile = material.onBeforeCompile;
   const flat = new PlaneGeometry(80000, 80000, 16, 16).rotateX(-Math.PI / 2);

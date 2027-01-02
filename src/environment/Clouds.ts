@@ -48,7 +48,8 @@ const march = `
     if (h >= 1. || h <= 0.) return 0.;
     float cover = textureLod(weather, p.xz / ${CLOUD_SPAN}., 0.).r;
     // A shallow condensation floor and increasingly sparse, rounded turrets.
-    float body = cover + cloudCover - .614 - .46*h*h - .58*(1.-smoothstep(0.,.145,h));
+    float body = cover + cloudCover - .614 - .46*h*h - .58*(1.-smoothstep(0.,.145,h))
+      - .5*smoothstep(.86,1.,h);
     if (body < -.25) return 0.;
     float shape = textureLod(billows, p / 3000., 0.).r;
     body += .49*(shape-.48);

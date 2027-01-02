@@ -191,13 +191,15 @@ export function wingPaint(id: AircraftId) {
       c.fillStyle = accent;
       c.fill(new Path2D('M1780 0 H2048 V512 H1929Z'));
     }
-    // Soft occlusion where the wing meets the cabin.
-    const root = c.createLinearGradient(168, 0, 458, 0);
-    root.addColorStop(0, '#0c152b80');
-    root.addColorStop(0.5, '#0c152b12');
-    root.addColorStop(1, '#0c152b00');
-    c.fillStyle = root;
-    c.fillRect(0, 0, 460, 512);
+    // Soft occlusion where a low wing meets the cabin. A high wing passes over the roof.
+    if (id === 'poyraz' || id === 'simsek') {
+      const root = c.createLinearGradient(168, 0, 458, 0);
+      root.addColorStop(0, '#0c152b80');
+      root.addColorStop(0.5, '#0c152b12');
+      root.addColorStop(1, '#0c152b00');
+      c.fillStyle = root;
+      c.fillRect(0, 0, 460, 512);
+    }
     // Spanwise panel joints, doubler plates, rivets and the fuel access cap.
     c.fillStyle = 'rgba(43,55,66,0.30)';
     for (let x = 192; x < 2048; x += 206) {

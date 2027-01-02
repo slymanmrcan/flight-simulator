@@ -92,11 +92,17 @@ function createSky(light: SkyUniforms, clouds: CloudUniforms) {
         if (h>.015 && cloudCover>=0.) {
           // High wisps stay cheap in both modes. Below them the direct path
           // shades a moving cloud sheet instead of ray marching a volume.
-          vec2 wisps = d.xz*vec2(.42,1.24)/(h+.08) + (cameraPosition.xz+cloudOffset)/${CLOUD_SPAN}.;
-          float cirrus = texture2D(weather,wisps).r*.7 + texture2D(weather,wisps*3.).r*.3;
+          // Bend the fibres and gather them in banks so that the map never shows its period.
+          vec2 high = mat2(.91,.41,-.41,.91)*d.xz/(h+.14) + (cameraPosition.xz+cloudOffset)/52000.;
+          vec2 bend = vec2(texture2D(weather,high*.05).r,texture2D(weather,high.yx*.043+.37).r)-.5;
+          vec2 wisps = high*vec2(.045,.17)+bend*vec2(.16,.3);
+          float bank = texture2D(weather,high*.031+.61).r;
+          float cirrus = texture2D(weather,wisps).r*.64
+            + texture2D(weather,wisps*vec2(1.9,2.7)+bend*.2).r*.36
+            + .5*(bank-.5);
           vec3 white = vec3(.018,.031,.06)+daylight*vec3(.56,.7,.88)
             + sunTint*(daylight+twilight)*(.55+glow*2.7);
-          sky = mix(sky,white,.17*smoothstep(.55,.83,cirrus)*smoothstep(.04,.22,h));
+          sky = mix(sky,white,.3*smoothstep(.5,.86,cirrus)*smoothstep(.04,.26,h));
           if (!volumetric) {
             vec2 uv = (cameraPosition.xz+cloudOffset+d.xz*max(500.,2100.-altitude)/(h+.018))/${CLOUD_SPAN}.;
             float cloud = texture2D(weather,uv).r+.24*(texture2D(weather,uv*5.).r-.5);

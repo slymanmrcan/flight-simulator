@@ -61,6 +61,8 @@ Meydan turunu `scripts/circuitPilot.mjs` uçurur. Uçuş verisini okur, yalnız 
 ## C. Zorunlu ekran görüntüleri
 1. Pistte kalkış pozisyonu 2. Alçak kıyı uçuşu 3. Dağ vadisi 4. Bulut içinde/üstünde yüksek irtifa 5. Gün batımı 6. Kokpit 7. İniş yaklaşması
 
+Geliştirme sunucusu açıkken `node scripts/screenshots.mjs` yedi görüntüyü aynı konum, saat ve gazla 1920×1080 çeker ve `screenshots/required/` altına yazar. Karşılaştırma için klasör adı ver (`node scripts/screenshots.mjs screenshots/required/after`). `--only=2-kiyi,5-gun-batimi` seçilenleri çeker, `--no-hud` göstergeleri gizler. Konsol veya ağ hatasında ve kazada betik hata verir.
+
 Her biri için kontrol: yüzen obje, arazi dikişi, doku tekrarı, uçak ölçeği, gölge hataları, ışık, eksik malzeme, kamera clipping, renkler, boş sahne, UI çakışması.
 
 ## D. Performans
@@ -85,7 +87,7 @@ Bu Mac'te Low/Medium/High/Ultra için ortalama FPS ve frame time (F3 paneli + Pl
 - Duraklatmada günün saatini sürükle. Sabah, öğle, 18.58 gün batımı ve geceyi karşılaştır. Su, sis, pist ışıkları ve yerleşim pencereleri geçişe uymalı. Sabit, gerçek hız, 60× ve 600× seçeneklerinde değişen yalnızca günün saati olmalı. `npm run test:e2e` saat ayarının duraklatılan fiziği değiştirmediğini, sabit saati ve hızlandırmayı sınar.
 - Dağ rotasında güneş alçaldığında sırtların arkasındaki gölgeleri kontrol et. Tasarruf modunda uzak dağ ve ağaç gölgeleri kapanmalı. Yeniden dengeli moda geçince gölgeler geri gelmeli.
 
-- 3.3 için ana meydanda gölgeyi sabah, öğle, akşam ve gece karşılaştır. Kule ve hangarların gölgeleri ışık yönünü izlemeli. Tekerleklerin altındaki yumuşak temas izi burun kalktıkça azalmalı, 5 m AGL'de tamamen sönmeli. Ormanda yakındaki ağaçların gölgeleri dengeli modda görünmeli. F3'te `Shadows` satırında dengeli modda 2 × 1280² ve 172 m, tasarrufta 2 × 768² ve 100 m bekleniyor.
+- 3.3 için ana meydanda gölgeyi sabah, öğle, akşam ve gece karşılaştır. Kule ve hangarların gölgeleri ışık yönünü izlemeli. Tekerleklerin altındaki yumuşak temas izi burun kalktıkça azalmalı, 5 m AGL'de tamamen sönmeli. Ormanda yakındaki ağaçların gölgeleri dengeli modda görünmeli. F3'te `Shadows` satırında dengeli modda 2 × 2048² ve 172 m, tasarrufta 2 × 768² ve 100 m bekleniyor.
 - `npm test` iki gölge kamerasının üç farklı konumda yakın ve uzak noktaları kapsamasını, eğim ve süspansiyona göre lastik boşluklarını, su ve irtifa sınırlarını denetler. `npm run test:e2e` üç mod değişimi boyunca tek atlasın boyutunu, doku sayısını ve üç pist ile üç hava başlangıcında temas gölgesinin görünürlüğünü kontrol eder.
 - 3.4 için kıyıda tarla izlerini ve kum geçişini, dağda dik kayaları ve kar sınırını incele. Aynı rotada tasarruf moduna geçip geri dön. Doku tekrarına, yamaçta uzamaya, uzakta titreşime ve parça sınırlarında dikişlere bak. `npm test` kaya, kum, kar ve tarla ağırlıklarının doğru kanallarda saklandığını sınar.
 - 3.5 için dengeli modda **P → Zirveler** ile başla. F3'te `Clouds` satırında HDR açıkken `3B`, tasarrufta veya HDR desteği yokken `Hafif` görünmeli. Dengeli modda dağların önündeki ve arkasındaki bulutları, kanat kenarlarını ve güneş alçalınca bulutların renklerini incele. Uçuş değiştirirken önceki rotadan iz kalmamalı.

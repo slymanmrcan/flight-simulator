@@ -22,6 +22,8 @@ import { GRID, HALF, STEP, STRIDE, type BakedTerrain } from '@/terrain/terrainDa
 
 const CELLS = 16;
 const MAX_DISTANCE = 16000;
+// Wet sand below sea level stays visible up to the drawn waterline.
+const SEABED = -4;
 interface Tile {
   bounds: Box3;
   size: number;
@@ -47,11 +49,11 @@ function buildTree(heights: Float32Array, ix: number, iz: number, cells: number)
     for (let q = 0; q < 4; q++) {
       const child = buildTree(heights, ix + (q % 2) * half, iz + (q >> 1) * half, half);
       high = Math.max(high, child.bounds.max.y);
-      if (child.bounds.max.y >= 0) children.push(child);
+      if (child.bounds.max.y >= SEABED) children.push(child);
     }
   }
   return {
-    bounds: new Box3(new Vector3(x, 0, z), new Vector3(x + size, high, z + size)),
+    bounds: new Box3(new Vector3(x, SEABED, z), new Vector3(x + size, high, z + size)),
     matrix: new Matrix4().makeScale(size, size, size).setPosition(x, 0, z),
     size,
     children,
@@ -211,7 +213,7 @@ export function createTerrainMesh(
       float snow = smoothstep(.12,.8,cover*(1.-variation*1.7)-(1.-n.y)*.55);
       float dry = smoothstep(.24,.8,broad.g+.36*(top.g-.5)+.22*n.z);
       vec3 soil = mix(vec3(.033,.073,.033),vec3(.17,.143,.062),dry);
-      vec3 stone = mix(vec3(.086,.09,.088),vec3(.32,.293,.245),smoothstep(.16,.82,relief));
+      vec3 stone = mix(vec3(.118,.12,.115),vec3(.272,.252,.214),smoothstep(.06,.94,relief*.72+fine.g*.28));
       vec3 land = mix(soil,stone,rock)*biome.g*2.;
       float wet = sand*(1.-smoothstep(.08,.82,elevation+.75*variation));
       land = mix(land,vec3(.51,.412,.26)*(1.-.45*wet),sand);
@@ -222,12 +224,12 @@ export function createTerrainMesh(
       vec2 fx = dFdx(fieldUV), fy = dFdy(fieldUV);
       if (biome.a > 0.) {
         vec3 crop = textureGrad(fields,fieldUV,fx,fy).rgb;
-        float border = max(abs(strip.x)-96.,abs(strip.y)-822.);
-        crop = mix(vec3(.13,.177,.052),crop,smoothstep(0.,18.,border));
+        float border = max(abs(strip.x)-96.,abs(strip.y)-822.)+(broad.g+top.g-1.)*64.;
+        crop = mix(vec3(.13,.177,.052),crop,smoothstep(-6.,34.,border));
         land = mix(land,crop,biome.a*(1.-sand));
       }
       float exposed = rock*(1.-snow);
-      diffuseColor.rgb = land*(1.+variation*mix(.48,.82,exposed)+(fine.r-.5)*.35);
+      diffuseColor.rgb = land*(1.+variation*mix(.48,.56,exposed)+(fine.r-.5)*.35);
     `,
         )
         .replace(
